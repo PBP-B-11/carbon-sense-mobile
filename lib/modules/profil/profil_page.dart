@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/session.dart';
 import 'profile_api.dart';
 import 'profile_auth_page.dart';
 import 'profile_dashboard.dart';
@@ -22,8 +23,8 @@ class _ProfilPageState extends State<ProfilPage> {
   final _bio = TextEditingController();
   final _password = TextEditingController();
 
-  // shortcut: sesi bertahan selama aplikasi terbuka, gunakan penyimpanan aman untuk sesi lintas peluncuran.
-  String? _token;
+  // Token disimpan di sesi bersama agar modul lain (misalnya Tracker) ikut masuk.
+  String? get _token => AppSession.token.value;
   Map<String, dynamic>? _profile;
   Map<String, dynamic>? _weather;
   ProfileCity? _pendingCity;
@@ -33,7 +34,24 @@ class _ProfilPageState extends State<ProfilPage> {
   String get _city => _profile?['city_name'] as String? ?? '';
 
   @override
+  void initState() {
+    super.initState();
+    AppSession.token.addListener(_onSessionChanged);
+  }
+
+  // Modul lain dapat menghapus sesi, misalnya setelah token ditolak dengan 401.
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (_token == null && _profile != null) {
+      _clearSession();
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
+    AppSession.token.removeListener(_onSessionChanged);
     if (widget.client == null) _api.client.close();
     _email.dispose();
     _bio.dispose();
@@ -75,7 +93,7 @@ class _ProfilPageState extends State<ProfilPage> {
     );
     if (token == null || !mounted) return;
     await _run(() async {
-      setState(() => _token = token);
+      AppSession.token.value = token;
       await _loadProfile();
     });
   }
@@ -91,12 +109,12 @@ class _ProfilPageState extends State<ProfilPage> {
     _bio.clear();
     _password.clear();
     setState(() {
-      _token = null;
       _profile = null;
       _weather = null;
       _pendingCity = null;
       _weatherFailed = false;
     });
+    AppSession.token.value = null;
   }
 
   Future<void> _loadProfile() async {
