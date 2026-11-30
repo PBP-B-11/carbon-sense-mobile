@@ -39,7 +39,6 @@ enum TrackerPeriod {
       values.firstWhere((period) => period.value == value, orElse: () => week);
 }
 
-
 // Dashboard mengirim angka JSON, sedangkan aktivitas mengirim string desimal.
 double _number(Object? value) => switch (value) {
   final num number => number.toDouble(),
@@ -134,7 +133,6 @@ class ActivityPage {
   final bool hasMore;
   final List<Activity> results;
 }
-
 
 /// Emisi satu kategori dashboard. Ayam dan sapi digabung sebagai "Daging".
 class CategoryEmission {
