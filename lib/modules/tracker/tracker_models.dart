@@ -134,3 +134,109 @@ class ActivityPage {
   final bool hasMore;
   final List<Activity> results;
 }
+
+
+/// Emisi satu kategori dashboard. Ayam dan sapi digabung sebagai "Daging".
+class CategoryEmission {
+  const CategoryEmission({
+    required this.label,
+    required this.icon,
+    required this.emissions,
+    required this.percentage,
+  });
+
+  factory CategoryEmission.fromJson(Map<String, dynamic> json) =>
+      CategoryEmission(
+        label: json['label'] as String,
+        icon: switch (json['icon']) {
+          'i-car' => Icons.directions_car_outlined,
+          'i-zap' => Icons.bolt_outlined,
+          'i-utensils' => Icons.restaurant_outlined,
+          _ => Icons.eco_outlined,
+        },
+        emissions: _number(json['emissions']),
+        percentage: _number(json['percentage']),
+      );
+
+  final String label;
+  final IconData icon;
+  final double emissions;
+  final double percentage;
+}
+
+/// Satu batang grafik: hari (minggu, bulan) atau bulan (tahun).
+class ChartBar {
+  const ChartBar({
+    required this.label,
+    required this.date,
+    required this.emissions,
+    required this.isFuture,
+  });
+
+  factory ChartBar.fromJson(Map<String, dynamic> json) => ChartBar(
+    label: json['label'] as String,
+    date: _date(json['date']),
+    emissions: _number(json['emissions']),
+    isFuture: json['is_future'] as bool,
+  );
+
+  final String label;
+  final DateTime date;
+  final double emissions;
+  final bool isFuture;
+}
+
+/// Ringkasan dari `tracker/dashboard/`. Semua emisi dalam kg CO₂e.
+class TrackerDashboard {
+  const TrackerDashboard({
+    required this.period,
+    required this.periodLabel,
+    required this.periodEmissions,
+    required this.todayEmissions,
+    required this.weekEmissions,
+    required this.averageDailyEmissions,
+    required this.totalEmissions,
+    required this.categories,
+    required this.topCategory,
+    required this.chart,
+  });
+
+  factory TrackerDashboard.fromJson(Map<String, dynamic> json) =>
+      TrackerDashboard(
+        period: TrackerPeriod.fromValue(json['period'] as String),
+        periodLabel: json['period_label'] as String,
+        periodEmissions: _number(json['period_emissions']),
+        todayEmissions: _number(json['today_emissions']),
+        weekEmissions: _number(json['week_emissions']),
+        averageDailyEmissions: _number(json['average_daily_emissions']),
+        totalEmissions: _number(json['total_emissions']),
+        categories: [
+          for (final item in json['category_breakdown'] as List)
+            CategoryEmission.fromJson(item as Map<String, dynamic>),
+        ],
+        topCategory: json['top_category'] == null
+            ? null
+            : CategoryEmission.fromJson(
+                json['top_category'] as Map<String, dynamic>,
+              ),
+        chart: [
+          for (final item in json['daily_chart'] as List)
+            ChartBar.fromJson(item as Map<String, dynamic>),
+        ],
+      );
+
+  final TrackerPeriod period;
+  final String periodLabel;
+  final double periodEmissions;
+  final double todayEmissions;
+  final double weekEmissions;
+
+  /// Rata-rata 7 hari terakhir, termasuk hari tanpa aktivitas.
+  final double averageDailyEmissions;
+  final double totalEmissions;
+  final List<CategoryEmission> categories;
+
+  /// Sumber emisi terbesar pada periode ini, `null` jika belum ada emisi.
+  final CategoryEmission? topCategory;
+  final List<ChartBar> chart;
+}
