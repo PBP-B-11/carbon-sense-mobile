@@ -42,10 +42,7 @@ class ChallengesApi {
     ];
   }
 
-  Future<ChallengeItem> fetchChallengeDetail(
-    String id, {
-    String? token,
-  }) async {
+  Future<ChallengeItem> fetchChallengeDetail(String id, {String? token}) async {
     final data = await _request('GET', 'challenges/$id/', token: token);
     if (data is! Map<String, dynamic>) throw const FormatException();
     return ChallengeItem.fromJson(data);

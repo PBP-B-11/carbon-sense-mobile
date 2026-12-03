@@ -188,8 +188,8 @@ class CheckInResult {
     final streakRaw = data['streak_badges'];
     return CheckInResult(
       message: json['message'] as String? ?? 'Check-in berhasil.',
-      completed: (json['completed'] as bool?) ??
-          (data['completed'] as bool? ?? false),
+      completed:
+          (json['completed'] as bool?) ?? (data['completed'] as bool? ?? false),
       doneDays: (data['done_days'] as num?)?.toInt() ?? 0,
       totalDays: (data['total_days'] as num?)?.toInt() ?? 0,
       percent: (data['percent'] as num?)?.toInt() ?? 0,
