@@ -38,7 +38,10 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   Future<void> _runAction(Future<String> Function(String token) action) async {
     final token = _token;
     if (token == null || token.isEmpty) {
-      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      showChallengeSnackBar(
+        context,
+        'Silakan masuk di tab Profil terlebih dahulu.',
+      );
       return;
     }
     if (_busy) return;
@@ -46,48 +49,21 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
     try {
       final message = await action(token);
       if (!mounted) return;
-      _notify(message);
+      showChallengeSnackBar(context, message);
       Navigator.of(context).pop(true);
     } on ChallengesApiException catch (error) {
       if (error.statusCode == 401) AuthSession.token.value = null;
-      _notify(error.message);
+      if (mounted) showChallengeSnackBar(context, error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _confirmLeave() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Berhenti dari tantangan?'),
-        content: Text(
-          'Progres harianmu untuk "${widget.item.title}" akan dihentikan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: csDanger),
-            child: const Text('Berhenti'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    if (!await confirmLeaveChallenge(context, widget.item.title)) return;
     await _runAction(
       (token) => widget.api.leaveChallenge(widget.item.id, token),
     );
-  }
-
-  void _notify(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -266,42 +242,17 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
                           const SizedBox(height: 8),
                           CsProgressBar(percent: active.percent),
                           const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
+                          ChallengeCheckInButton(
+                            checkedToday: active.checkedToday,
+                            busy: _busy,
                             height: 46,
-                            child: FilledButton.icon(
-                              onPressed: _busy || active.checkedToday
-                                  ? null
-                                  : () => _runAction((token) async {
-                                      final res = await widget.api
-                                          .checkInChallenge(item.id, token);
-                                      return res.message;
-                                    }),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: csAmber,
-                                foregroundColor: csInk,
-                                disabledBackgroundColor: csSunken,
-                                disabledForegroundColor: csBorderDefault,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                  side: BorderSide(
-                                    color: active.checkedToday
-                                        ? Colors.transparent
-                                        : csInk,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                              icon: const Icon(Icons.check_circle_outline),
-                              label: Text(
-                                active.checkedToday
-                                    ? 'Sudah check-in hari ini'
-                                    : 'Check-in hari ini',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
+                            onPressed: () => _runAction((token) async {
+                              final res = await widget.api.checkInChallenge(
+                                item.id,
+                                token,
+                              );
+                              return res.message;
+                            }),
                           ),
                           const SizedBox(height: 10),
                           SizedBox(

@@ -240,43 +240,91 @@ class ActiveChallengeCard extends StatelessWidget {
             const SizedBox(height: 8),
             CsProgressBar(percent: active.percent),
             const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: FilledButton.icon(
-                onPressed: busy || active.checkedToday ? null : onCheckIn,
-                style: FilledButton.styleFrom(
-                  backgroundColor: csAmber,
-                  foregroundColor: csInk,
-                  disabledBackgroundColor: csSunken,
-                  disabledForegroundColor: csBorderDefault,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    side: BorderSide(
-                      color: active.checkedToday ? Colors.transparent : csInk,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  active.checkedToday
-                      ? Icons.check_circle
-                      : Icons.check_circle_outline,
-                  size: 18,
-                ),
-                label: Text(
-                  active.checkedToday
-                      ? 'Sudah check-in hari ini'
-                      : 'Check-in hari ini',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+            ChallengeCheckInButton(
+              checkedToday: active.checkedToday,
+              busy: busy,
+              onPressed: onCheckIn,
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class ChallengeCheckInButton extends StatelessWidget {
+  const ChallengeCheckInButton({
+    super.key,
+    required this.checkedToday,
+    required this.busy,
+    required this.onPressed,
+    this.height = 42,
+  });
+
+  final bool checkedToday;
+  final bool busy;
+  final VoidCallback onPressed;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: FilledButton.icon(
+        onPressed: busy || checkedToday ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: csAmber,
+          foregroundColor: csInk,
+          disabledBackgroundColor: csSunken,
+          disabledForegroundColor: csBorderDefault,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+            side: BorderSide(
+              color: checkedToday ? Colors.transparent : csInk,
+              width: 1.5,
+            ),
+          ),
+        ),
+        icon: Icon(
+          checkedToday ? Icons.check_circle : Icons.check_circle_outline,
+          size: 18,
+        ),
+        label: Text(
+          checkedToday ? 'Sudah check-in hari ini' : 'Check-in hari ini',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+Future<bool> confirmLeaveChallenge(BuildContext context, String title) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Berhenti dari tantangan?'),
+      content: Text('Progres harianmu untuk "$title" akan dihentikan.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: csDanger),
+          child: const Text('Berhenti'),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+void showChallengeSnackBar(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 class BadgesPreviewCard extends StatelessWidget {

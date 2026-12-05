@@ -153,27 +153,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   });
 
   Future<void> _confirmLeave(ActiveChallengeProgress active) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Berhenti dari tantangan?'),
-        content: Text(
-          'Progres harianmu untuk "${active.title}" akan dihentikan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: csDanger),
-            child: const Text('Berhenti'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    if (!await confirmLeaveChallenge(context, active.title)) return;
     await _runAction((token) async {
       final message = await _api.leaveChallenge(active.challengeId, token);
       _notify(message);
@@ -207,10 +187,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   }
 
   void _notify(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) showChallengeSnackBar(context, message);
   }
 
   @override
