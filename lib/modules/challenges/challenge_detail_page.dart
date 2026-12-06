@@ -52,7 +52,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       showChallengeSnackBar(context, message);
       Navigator.of(context).pop(true);
     } on ChallengesApiException catch (error) {
-      if (error.statusCode == 401) AuthSession.token.value = null;
+      if (error.statusCode == 401) await AuthSession.set(null);
       if (mounted) showChallengeSnackBar(context, error.message);
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../shared/auth_session.dart';
+import '../shared/cs_theme.dart';
 import 'auth_welcome_page.dart';
 import 'profile_api.dart';
 import 'profile_dashboard.dart';
 import 'profile_dialogs.dart';
+import 'profile_edit_page.dart';
 
 class ProfilPage extends StatefulWidget {
-  const ProfilPage({super.key, this.client});
+  const ProfilPage({super.key, this.client, this.onHome});
 
   final http.Client? client;
+  final VoidCallback? onHome;
 
   @override
   State<ProfilPage> createState() => _ProfilPageState();
@@ -18,27 +22,28 @@ class ProfilPage extends StatefulWidget {
 
 class _ProfilPageState extends State<ProfilPage> {
   late final _api = ProfileApi(widget.client ?? http.Client());
-  final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _bio = TextEditingController();
-  final _password = TextEditingController();
+  final _scroll = ScrollController();
 
-  // shortcut: sesi bertahan selama aplikasi terbuka, gunakan penyimpanan aman untuk sesi lintas peluncuran.
-  String? _token;
+  late String? _token = AuthSession.token.value;
   Map<String, dynamic>? _profile;
   Map<String, dynamic>? _weather;
-  ProfileCity? _pendingCity;
   bool _weatherFailed = false;
   bool _busy = false;
 
   String get _city => _profile?['city_name'] as String? ?? '';
 
   @override
+  void initState() {
+    super.initState();
+    if (_token != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run(_loadProfile));
+    }
+  }
+
+  @override
   void dispose() {
     if (widget.client == null) _api.client.close();
-    _email.dispose();
-    _bio.dispose();
-    _password.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -55,7 +60,7 @@ class _ProfilPageState extends State<ProfilPage> {
       await action();
     } on ProfileApiException catch (error) {
       if (!mounted) return;
-      if (error.statusCode == 401) _clearSession();
+      if (error.statusCode == 401) await _clearSession();
       _notify(error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -76,7 +81,7 @@ class _ProfilPageState extends State<ProfilPage> {
     );
     if (token == null || !mounted) return;
     await _run(() async {
-      AuthSession.token.value = token;
+      await AuthSession.set(token);
       setState(() => _token = token);
       await _loadProfile();
     });
@@ -84,20 +89,17 @@ class _ProfilPageState extends State<ProfilPage> {
 
   Future<void> _logout() => _run(() async {
     await _request('POST', 'auth/logout/');
-    if (mounted) _clearSession();
+    if (mounted) await _clearSession();
   });
 
-  void _clearSession() {
+  Future<void> _clearSession() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    _email.clear();
-    _bio.clear();
-    _password.clear();
-    AuthSession.token.value = null;
+    await AuthSession.set(null);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _token = null;
       _profile = null;
       _weather = null;
-      _pendingCity = null;
       _weatherFailed = false;
     });
   }
@@ -105,8 +107,6 @@ class _ProfilPageState extends State<ProfilPage> {
   Future<void> _loadProfile() async {
     final profile = await _request('GET', 'profile/');
     if (!mounted) return;
-    _email.text = profile['email'] as String? ?? '';
-    _bio.text = profile['bio'] as String? ?? '';
     setState(() => _profile = profile);
     await _loadWeather();
   }
@@ -127,22 +127,45 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _pickCity() async {
-    final city = await ProfileCityPicker.show(context, _api);
-    if (city != null && mounted) setState(() => _pendingCity = city);
+    final city = await ProfileCityPicker.show(
+      context,
+      _api,
+      selectedCity: _city,
+    );
+    if (city == null) return;
+    await _run(() async {
+      await _updateCity(city);
+      if (!mounted) return;
+      await _loadWeather();
+      _notify('Perubahan disimpan.');
+    });
   }
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final email = _email.text.trim();
-    final bio = _bio.text.trim();
-    final newPassword = _password.text;
-    final city = _pendingCity;
+  Future<void> _updateCity(ProfileCity city) async {
+    final updated = await _request(
+      'PUT',
+      'profile/city/',
+      body: {'city': city.token},
+    );
+    if (!mounted) return;
+    setState(() {
+      _profile = {...?_profile, ...updated};
+      _weather = null;
+      _weatherFailed = false;
+    });
+  }
+
+  Future<({bool close, String? savedCity})> _save(
+    String email,
+    String bio,
+    String newPassword,
+    ProfileCity? city,
+  ) async {
     final profileChanged =
         email != (_profile?['email'] ?? '') || bio != (_profile?['bio'] ?? '');
     if (!profileChanged && city == null && newPassword.isEmpty) {
       _notify('Belum ada perubahan.');
-      return;
+      return (close: false, savedCity: null);
     }
 
     List<String>? credentials;
@@ -157,13 +180,17 @@ class _ProfilPageState extends State<ProfilPage> {
           ('Ulangi kata sandi baru', true),
         ],
       );
-      if (credentials == null) return;
+      if (credentials == null || !mounted) {
+        return (close: false, savedCity: null);
+      }
       if (credentials[1] != newPassword) {
         _notify('Ulangan kata sandi baru belum cocok.');
-        return;
+        return (close: false, savedCity: null);
       }
     }
 
+    var saved = false;
+    String? savedCity;
     await _run(() async {
       if (profileChanged) {
         final profile = await _request(
@@ -172,23 +199,12 @@ class _ProfilPageState extends State<ProfilPage> {
           body: {'email': email, 'bio': bio},
         );
         if (!mounted) return;
-        _email.text = profile['email'] as String? ?? '';
-        _bio.text = profile['bio'] as String? ?? '';
         setState(() => _profile = profile);
       }
       if (city != null) {
-        final updated = await _request(
-          'PUT',
-          'profile/city/',
-          body: {'city': city.token},
-        );
+        await _updateCity(city);
         if (!mounted) return;
-        setState(() {
-          _profile = {...?_profile, ...updated};
-          _pendingCity = null;
-          _weather = null;
-          _weatherFailed = false;
-        });
+        savedCity = _city;
         await _loadWeather();
         if (!mounted) return;
       }
@@ -203,19 +219,23 @@ class _ProfilPageState extends State<ProfilPage> {
           },
         );
         if (!mounted) return;
-        _clearSession();
+        await _clearSession();
         _notify('Kata sandi diubah. Silakan masuk kembali.');
       } else {
         _notify('Perubahan disimpan.');
       }
+      saved = true;
     });
+    return (close: saved || _token == null, savedCity: savedCity);
   }
 
   Future<void> _delete() async {
+    if (!await confirmProfileDeletion(context) || !mounted) return;
+
     final fields = await promptProfileFields(
       context,
-      title: 'Hapus akun?',
-      description: 'Masukkan kata sandi untuk menghapus akun dan seluruh datanya secara permanen.',
+      title: 'Konfirmasi kata sandi',
+      description: 'Masukkan kata sandi saat ini untuk menghapus akunmu.',
       action: 'Hapus akun',
       fields: const [('Kata sandi saat ini', true)],
       destructive: true,
@@ -228,7 +248,7 @@ class _ProfilPageState extends State<ProfilPage> {
         body: {'password': fields[0], 'confirm': true},
       );
       if (!mounted) return;
-      _clearSession();
+      await _clearSession();
       _notify('Akun dihapus.');
     });
   }
@@ -244,77 +264,45 @@ class _ProfilPageState extends State<ProfilPage> {
       _ => 'Data kualitas udara belum tersedia.',
     };
 
-    return SafeArea(
-      bottom: false,
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(
-          fontFamily: 'Figtree',
-          fontSize: 15,
-          color: profileInk,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: profileWidth),
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -152,
-                    top: -162,
-                    child: Container(
-                      width: 368,
-                      height: 366,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6EAEF),
-                        borderRadius: BorderRadius.circular(160),
-                      ),
-                    ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: csCanvas,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: profileWidth),
+          child: Stack(
+            children: [
+              const Positioned(
+                right: -156,
+                top: -173,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xFFD6EAEF),
+                    shape: BoxShape.circle,
                   ),
-                  Positioned(
-                    left: -188,
-                    top: 590,
-                    child: Container(
-                      width: 268,
-                      height: 350,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE6DCC6),
-                        borderRadius: BorderRadius.circular(160),
-                      ),
-                    ),
+                  child: SizedBox.square(dimension: 370),
+                ),
+              ),
+              SafeArea(
+                bottom: false,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(
+                    fontFamily: 'Figtree',
+                    fontSize: 14,
+                    color: profileInk,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _header(),
-                        const SizedBox(height: 28),
-                        const Text(
-                          'Modul 2, Profil dan Udara',
-                          style: TextStyle(
-                            fontFamily: 'Fraunces',
-                            fontSize: 15,
-                            fontStyle: FontStyle.italic,
-                            color: Color(0xFF0D5267),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Semantics(
-                          header: true,
-                          // Keep the line break visual so the heading is read as one phrase.
-                          label: 'Profil dan lingkungan',
-                          excludeSemantics: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Profil dan', style: profileHeading(42)),
-                              Text('lingkungan', style: profileHeading(42)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+                        _heading(),
+                        const SizedBox(height: 18),
                         if (_busy)
                           const LinearProgressIndicator(
                             semanticsLabel: 'Memuat profil',
@@ -334,251 +322,158 @@ class _ProfilPageState extends State<ProfilPage> {
                               ? () => _run(_loadWeather)
                               : null,
                         ),
-                        const SizedBox(height: 18),
-                        _editCard(canEdit),
-                        const SizedBox(height: 18),
-                        _dangerCard(canEdit),
+                        if (_token != null) ...[
+                          const SizedBox(height: 20),
+                          _menu('Pengaturan', [
+                            (
+                              Icons.person_outline,
+                              'Ubah profil',
+                              canEdit ? _editProfile : null,
+                            ),
+                            (
+                              Icons.location_on_outlined,
+                              'Kota domisili',
+                              canEdit ? _pickCity : null,
+                            ),
+                            (Icons.notifications_none, 'Notifikasi', null),
+                          ]),
+                          const SizedBox(height: 20),
+                          _menu('Akun', [
+                            (Icons.logout, 'Keluar', !_busy ? _logout : null),
+                            (
+                              Icons.delete_outline,
+                              'Hapus akun',
+                              canEdit ? _delete : null,
+                            ),
+                          ]),
+                        ],
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _header() => Row(
+  Widget _heading() => Row(
     children: [
-      Container(
-        width: 41,
-        height: 41,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: profileGreen,
-          border: Border.all(color: profileInk, width: 2),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Modul 2, Profil dan Udara',
+              style: TextStyle(
+                fontFamily: 'Fraunces',
+                fontSize: 14,
+                fontStyle: FontStyle.italic,
+                color: csBrand,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Semantics(
+              header: true,
+              child: Text('Profil', style: csHeading(34)),
+            ),
+          ],
         ),
-        child: const Icon(Icons.eco_outlined, size: 20, color: profilePaper),
       ),
-      const SizedBox(width: 11),
-      Expanded(child: Text('Carbon Sense', style: profileHeading(22))),
-      const SizedBox(width: 8),
-      OutlinedButton(
-        onPressed: _busy
-            ? null
-            : _token == null
-            ? _login
-            : _logout,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: profileInk,
-          backgroundColor: profilePaper,
-          side: const BorderSide(color: profileInk, width: 2),
+      if (_token == null)
+        OutlinedButton(
+          onPressed: _busy ? null : _login,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: profileInk,
+            backgroundColor: profilePaper,
+            side: const BorderSide(color: profileInk, width: 1.5),
+          ),
+          child: const Text('Masuk'),
         ),
-        child: Text(_token == null ? 'Masuk' : 'Keluar'),
-      ),
+      if (widget.onHome != null)
+        IconButton(
+          tooltip: 'Beranda',
+          onPressed: widget.onHome,
+          icon: const Icon(Icons.home_outlined, color: profileInk),
+        ),
     ],
   );
 
-  Widget _editCard(bool canEdit) => ProfileCard(
-    radius: const BorderRadius.only(
-      topLeft: Radius.circular(24),
-      topRight: Radius.circular(48),
-      bottomRight: Radius.circular(34),
-      bottomLeft: Radius.circular(38),
-    ),
-    child: Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text('Ubah profil', style: profileHeading(23)),
-          ),
-          const SizedBox(height: 16),
-          _field(
-            'Email',
-            _email,
-            enabled: canEdit,
-            keyboard: TextInputType.emailAddress,
-            hint: 'nama@contoh.id',
-            validator: (value) =>
-                value != null &&
-                    value.trim().isNotEmpty &&
-                    !value.trim().contains('@')
-                ? 'Masukkan alamat email yang valid.'
-                : null,
-          ),
-          const SizedBox(height: 12),
-          _label('Kota domisili'),
-          OutlinedButton(
-            onPressed: canEdit ? _pickCity : null,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
-              ),
-              side: const BorderSide(color: Color(0xFF8A7D60)),
-              foregroundColor: profileInk,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _pendingCity?.label ??
-                        (_city.isEmpty ? 'Pilih kota' : _city),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.expand_more, size: 19),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _field(
-            'Bio',
-            _bio,
-            enabled: canEdit,
-            lines: 3,
-            hint: 'Ceritakan sedikit tentang dirimu',
-          ),
-          const SizedBox(height: 12),
-          _field(
-            'Kata sandi baru',
-            _password,
-            enabled: canEdit,
-            secret: true,
-            hint: 'Kosongkan bila tidak diubah',
-          ),
-          const SizedBox(height: 15),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: canEdit
-                  ? const [BoxShadow(color: profileInk, offset: Offset(0, 4))]
-                  : null,
-            ),
-            child: FilledButton(
-              onPressed: canEdit ? _save : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: profileGreen,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(49),
-                side: BorderSide(
-                  color: canEdit ? profileInk : profileLine,
-                  width: 2,
-                ),
-              ),
-              child: const Text(
-                'Simpan perubahan',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-        ],
-      ),
-    ),
-  );
-
-  Widget _dangerCard(bool canEdit) => ProfileCard(
-    border: const Color(0xFFF5B7AD),
-    radius: BorderRadius.circular(31),
-    child: Column(
+  Widget _menu(String title, List<(IconData, String, VoidCallback?)> entries) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
           child: Text(
-            'Zona berbahaya',
-            style: profileHeading(23, color: profileDanger),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Menghapus akun akan menghapus semua log, tantangan, dan postinganmu secara permanen.',
-          style: TextStyle(color: profileMuted, height: 1.5),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: canEdit ? _delete : null,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            foregroundColor: profileDanger,
-            side: BorderSide(
-              color: canEdit ? profileDanger : const Color(0xFFF5B7AD),
-              width: 1.5,
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: profileMuted,
             ),
           ),
-          child: const Text(
-            'Hapus akun',
-            style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 7),
+        Material(
+          color: profilePaper,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: profileLine),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            children: [
+              for (final (index, (icon, label, onTap)) in entries.indexed) ...[
+                if (index > 0)
+                  const Divider(height: 1, thickness: 1, color: profileLine),
+                ListTile(
+                  leading: Icon(icon, size: 22),
+                  minLeadingWidth: 22,
+                  minTileHeight: 53,
+                  horizontalTitleGap: 12,
+                  enabled: onTap != null,
+                  onTap: onTap,
+                  textColor: icon == Icons.delete_outline
+                      ? profileDanger
+                      : profileInk,
+                  iconColor: profileInk,
+                  title: Text(
+                    label,
+                    style: const TextStyle(
+                      fontFamily: 'Figtree',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 21,
+                    color: onTap == null
+                        ? Theme.of(context).disabledColor
+                        : icon == Icons.delete_outline
+                        ? profileDanger
+                        : profileMuted,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 
-  Widget _label(String label) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(
-      label,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-    ),
-  );
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    required bool enabled,
-    String? hint,
-    String? Function(String?)? validator,
-    TextInputType? keyboard,
-    int lines = 1,
-    bool secret = false,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ExcludeSemantics(child: _label(label)),
-      Semantics(
-        label: label,
-        child: TextFormField(
-          controller: controller,
-          enabled: enabled,
-          keyboardType: keyboard,
-          maxLines: lines,
-          obscureText: secret,
-          enableSuggestions: !secret,
-          autocorrect: !secret && keyboard != TextInputType.emailAddress,
-          style: const TextStyle(
-            fontFamily: 'Figtree',
-            color: profileInk,
-            fontSize: 15,
-          ),
-          validator: validator,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: profileMuted),
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: Color(0xFF8A7D60)),
-            ),
-            disabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: profileLine),
-            ),
-          ),
-        ),
+  Future<void> _editProfile() async {
+    final profile = _profile;
+    if (profile == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProfileEditPage(profile: profile, api: _api, onSave: _save),
       ),
-    ],
-  );
+    );
+  }
 }
