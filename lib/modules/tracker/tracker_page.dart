@@ -170,6 +170,8 @@ class _TrackerPageState extends State<TrackerPage> {
           child: _ErrorCard(message: error, onRetry: _loading ? null : _load),
         ),
       TrackerStatGrid(dashboard: dashboard),
+      const SizedBox(height: 18),
+      TrackerCategoryBreakdown(dashboard: dashboard),
     ];
   }
 }

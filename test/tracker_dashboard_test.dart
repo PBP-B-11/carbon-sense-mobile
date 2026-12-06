@@ -9,6 +9,7 @@ TrackerDashboard dashboard({
   double month = 168.3,
   double average = 7.1,
   CategoryEmission? top,
+  List<CategoryEmission> categories = const [],
 }) => TrackerDashboard(
   period: TrackerPeriod.month,
   periodLabel: 'Bulan ini',
@@ -17,7 +18,7 @@ TrackerDashboard dashboard({
   weekEmissions: week,
   averageDailyEmissions: average,
   totalEmissions: month,
-  categories: const [],
+  categories: categories,
   topCategory: top,
   chart: const [],
 );
@@ -111,5 +112,71 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('breakdown lists categories largest first with a tip', (
+    tester,
+  ) async {
+    const food = CategoryEmission(
+      label: 'Daging',
+      icon: Icons.restaurant_outlined,
+      emissions: 55.5,
+      percentage: 29.5,
+    );
+    const electricity = CategoryEmission(
+      label: 'Listrik',
+      icon: Icons.bolt_outlined,
+      emissions: 52,
+      percentage: 27.6,
+    );
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TrackerCategoryBreakdown(
+            dashboard: dashboard(
+              top: transport,
+              categories: const [transport, electricity, food],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final labels = ['Transportasi', 'Makanan', 'Listrik'];
+    final positions = [
+      for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+    expect(find.text('80,8 kg'), findsOneWidget);
+    expect(find.text('55,5 kg'), findsOneWidget);
+    expect(find.text('Bulan ini'), findsOneWidget);
+    expect(
+      find.text(
+        'Transportasi menyumbang 48% emisimu bulan ini. Coba ganti satu '
+        'perjalanan mobil dengan KRL, bus, atau sepeda.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Makanan 55,5 kilogram, 30 persen dari total'),
+      findsOneWidget,
+    );
+    final bars = tester.widgetList<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bars.map((bar) => bar.value), [0.48, 0.295, 0.276]);
+  });
+
+  testWidgets('breakdown has no tip before any emissions', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: TrackerCategoryBreakdown(dashboard: dashboard())),
+      ),
+    );
+
+    expect(find.text('Rincian per kategori'), findsOneWidget);
+    expect(find.byIcon(Icons.lightbulb_outline), findsNothing);
   });
 }
