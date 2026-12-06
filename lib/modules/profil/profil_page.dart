@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../shared/auth_session.dart';
 import 'profile_api.dart';
 import 'profile_auth_page.dart';
 import 'profile_dashboard.dart';
@@ -75,6 +76,7 @@ class _ProfilPageState extends State<ProfilPage> {
     );
     if (token == null || !mounted) return;
     await _run(() async {
+      AuthSession.token.value = token;
       setState(() => _token = token);
       await _loadProfile();
     });
@@ -90,6 +92,7 @@ class _ProfilPageState extends State<ProfilPage> {
     _email.clear();
     _bio.clear();
     _password.clear();
+    AuthSession.token.value = null;
     setState(() {
       _token = null;
       _profile = null;
