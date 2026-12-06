@@ -1,12 +1,25 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/main.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  setUp(() {
+    AuthSession.token.value = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (_) async => null);
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, null);
+  });
+
   testWidgets('Guests can browse and sign in from Profile', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));

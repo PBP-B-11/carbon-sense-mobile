@@ -61,7 +61,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   Future<void> _pickCity() async {
-    final city = await ProfileCityPicker.show(context, widget.api);
+    final city = await ProfileCityPicker.show(
+      context,
+      widget.api,
+      selectedCity: _pendingCity?.label.split(',').first ?? _city,
+    );
     if (city != null && mounted) {
       setState(() => _pendingCity = city);
     }

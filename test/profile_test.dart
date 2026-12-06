@@ -1,12 +1,25 @@
 import 'dart:convert';
 
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/profil/profil_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  setUp(() {
+    AuthSession.token.value = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (_) async => null);
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, null);
+  });
+
   testWidgets('Profile dashboard loads and updates the signed-in account', (
     tester,
   ) async {
@@ -160,10 +173,9 @@ void main() {
     await tester.tap(city);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Cari nama kota'),
+      find.widgetWithText(TextField, 'Cari kota'),
       'bogor',
     );
-    await tester.tap(find.byTooltip('Cari'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bogor, Jawa Barat'));
     await tester.pumpAndSettle();
@@ -181,10 +193,9 @@ void main() {
     await tester.tap(editCity);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Cari nama kota'),
+      find.widgetWithText(TextField, 'Cari kota'),
       'jakarta',
     );
-    await tester.tap(find.byTooltip('Cari'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jakarta, DKI Jakarta'));
     await tester.pumpAndSettle();
@@ -340,10 +351,10 @@ void main() {
     await enter('Kata sandi', 'KataSandiTes123!');
     await tap(find.widgetWithText(OutlinedButton, 'Pilih kota'));
     await tester.enterText(
-      find.widgetWithText(TextField, 'Cari nama kota'),
+      find.widgetWithText(TextField, 'Cari kota'),
       'bogor',
     );
-    await tap(find.byTooltip('Cari'));
+    await tester.pumpAndSettle();
     await tap(find.text('Bogor, Jawa Barat'));
     await enter('Ulangi kata sandi', 'KataSandiTes123!');
     await tap(register);

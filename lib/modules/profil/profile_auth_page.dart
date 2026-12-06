@@ -57,7 +57,11 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
   }
 
   Future<void> _pickCity(FormFieldState<ProfileCity> field) async {
-    final city = await ProfileCityPicker.show(context, widget.api);
+    final city = await ProfileCityPicker.show(
+      context,
+      widget.api,
+      selectedCity: field.value?.label.split(',').first,
+    );
     if (city == null || !mounted || !field.mounted) return;
     _city = city;
     field.didChange(city);

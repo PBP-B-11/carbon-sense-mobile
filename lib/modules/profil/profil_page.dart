@@ -127,7 +127,11 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _pickCity() async {
-    final city = await ProfileCityPicker.show(context, _api);
+    final city = await ProfileCityPicker.show(
+      context,
+      _api,
+      selectedCity: _city,
+    );
     if (city == null) return;
     await _run(() async {
       await _updateCity(city);
