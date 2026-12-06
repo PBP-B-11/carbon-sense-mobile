@@ -6,6 +6,7 @@ import '../../core/session.dart';
 import '../profil/profile_api.dart';
 import '../profil/profile_auth_page.dart';
 import 'tracker_api.dart';
+import 'tracker_dashboard.dart';
 import 'tracker_models.dart';
 import 'tracker_style.dart';
 import 'tracker_widgets.dart';
@@ -168,6 +169,7 @@ class _TrackerPageState extends State<TrackerPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _ErrorCard(message: error, onRetry: _loading ? null : _load),
         ),
+      TrackerStatGrid(dashboard: dashboard),
     ];
   }
 }

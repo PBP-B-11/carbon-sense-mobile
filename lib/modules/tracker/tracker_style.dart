@@ -84,6 +84,10 @@ enum ActivityCategory {
   final Color tint;
 }
 
+/// Server menamai kategori ayam dan sapi "Daging"; aplikasi memakai "Makanan".
+String displayCategoryLabel(String serverLabel) =>
+    serverLabel == 'Daging' ? ActivityCategory.food.label : serverLabel;
+
 extension ActivityTypeDisplay on ActivityType {
   ActivityCategory get category => switch (this) {
     ActivityType.carTravel => ActivityCategory.transport,
