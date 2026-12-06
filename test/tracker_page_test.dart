@@ -26,6 +26,28 @@ const dashboardJson = {
   'daily_chart': <Object>[],
 };
 
+Map<String, Object> activity(int id) => {
+  'id': id,
+  'activity_type': 'car_travel',
+  'description': '',
+  'quantity': '$id.00',
+  'emission_kg': '1.5000',
+  'date': '2026-12-0$id',
+};
+
+Map<String, Object?> activitiesJson(int count) => {
+  'count': count,
+  'next': count > 20 ? 'http://x/api/v1/tracker/activities/?page=2' : null,
+  'previous': null,
+  'results': [for (var id = 1; id <= count && id <= 5; id++) activity(id)],
+};
+
+// Server palsu: dashboard dan riwayat dibalas sesuai path.
+http.Response Function(http.Request) server({int activities = 1}) =>
+    (request) => request.url.path.endsWith('/activities/')
+    ? jsonResponse(activitiesJson(activities))
+    : jsonResponse(dashboardJson);
+
 void main() {
   late List<http.Request> requests;
   late http.Response Function(http.Request) reply;
@@ -34,7 +56,7 @@ void main() {
   setUp(() {
     AppSession.token.value = null;
     requests = [];
-    reply = (_) => jsonResponse(dashboardJson);
+    reply = server();
     client = MockClient((request) async {
       requests.add(request);
       return reply(request);
@@ -70,11 +92,18 @@ void main() {
     AppSession.token.value = 'abc123';
     await pumpTracker(tester);
 
-    final request = requests.single;
-    expect(request.url.path, '/api/v1/tracker/dashboard/');
-    expect(request.url.queryParameters, {'period': 'month'});
-    expect(request.headers['Authorization'], 'Token abc123');
+    expect(requests.map((r) => r.url.path), [
+      '/api/v1/tracker/dashboard/',
+      '/api/v1/tracker/activities/',
+    ]);
+    expect(requests.first.url.queryParameters, {'period': 'month'});
+    expect(
+      requests.map((r) => r.headers['Authorization']),
+      everyElement('Token abc123'),
+    );
     expect(find.text('Masuk untuk mulai mencatat'), findsNothing);
+    expect(find.text('Riwayat terbaru'), findsOneWidget);
+    expect(find.text('Naik mobil 1 km'), findsOneWidget);
   });
 
   testWidgets('a failed load shows the error and retries', (tester) async {
@@ -87,11 +116,11 @@ void main() {
       findsOneWidget,
     );
 
-    reply = (_) => jsonResponse(dashboardJson);
+    reply = server();
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
 
-    expect(requests, hasLength(2));
+    expect(requests, hasLength(4));
     expect(find.text('Server sedang tidak tersedia. Coba lagi.'), findsNothing);
   });
 
@@ -113,7 +142,7 @@ void main() {
   ) async {
     reply = (request) => request.url.path == '/api/v1/auth/login/'
         ? jsonResponse({'token': 'fresh-token', 'username': 'rizki'})
-        : jsonResponse(dashboardJson);
+        : server()(request);
     await pumpTracker(tester);
 
     await tester.tap(find.text('Masuk'));
@@ -131,7 +160,32 @@ void main() {
     expect(requests.map((r) => r.url.path), [
       '/api/v1/auth/login/',
       '/api/v1/tracker/dashboard/',
+      '/api/v1/tracker/activities/',
     ]);
     expect(requests.last.headers['Authorization'], 'Token fresh-token');
+  });
+
+  testWidgets('accounts without activities see the empty state', (
+    tester,
+  ) async {
+    AppSession.token.value = 'abc123';
+    reply = server(activities: 0);
+    await pumpTracker(tester);
+
+    expect(find.text('Belum ada aktivitas'), findsOneWidget);
+    expect(find.text('Rincian per kategori'), findsNothing);
+    expect(find.text('Riwayat terbaru'), findsNothing);
+  });
+
+  testWidgets('recent history shows only the latest three', (tester) async {
+    AppSession.token.value = 'abc123';
+    reply = server(activities: 5);
+    await pumpTracker(tester);
+    await tester.scrollUntilVisible(find.text('Naik mobil 3 km'), 200);
+
+    expect(find.text('Naik mobil 1 km'), findsOneWidget);
+    expect(find.text('Naik mobil 2 km'), findsOneWidget);
+    expect(find.text('Naik mobil 3 km'), findsOneWidget);
+    expect(find.text('Naik mobil 4 km'), findsNothing);
   });
 }

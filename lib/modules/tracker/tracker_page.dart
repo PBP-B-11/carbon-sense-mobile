@@ -25,6 +25,8 @@ class _TrackerPageState extends State<TrackerPage> {
   late final _api = TrackerApi(ApiClient(_client));
 
   TrackerDashboard? _dashboard;
+  List<Activity> _recent = const [];
+  int _activityCount = 0;
   bool _loading = false;
   String? _error;
 
@@ -53,6 +55,8 @@ class _TrackerPageState extends State<TrackerPage> {
       setState(() {
         _loadId++;
         _dashboard = null;
+        _recent = const [];
+        _activityCount = 0;
         _loading = false;
         _error = null;
       });
@@ -67,9 +71,17 @@ class _TrackerPageState extends State<TrackerPage> {
     });
     try {
       // Kartu memakai periode bulan; nilai hari ini dan minggu ini selalu ikut.
-      final dashboard = await _api.dashboard(TrackerPeriod.month);
+      final results = await Future.wait<Object>([
+        _api.dashboard(TrackerPeriod.month),
+        _api.activities(),
+      ]);
       if (!mounted || id != _loadId) return;
-      setState(() => _dashboard = dashboard);
+      final page = results[1] as ActivityPage;
+      setState(() {
+        _dashboard = results[0] as TrackerDashboard;
+        _recent = page.results.take(3).toList();
+        _activityCount = page.count;
+      });
     } on ApiException catch (error) {
       if (!mounted || id != _loadId) return;
       setState(() => _error = error.message);
@@ -169,9 +181,17 @@ class _TrackerPageState extends State<TrackerPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _ErrorCard(message: error, onRetry: _loading ? null : _load),
         ),
-      TrackerStatGrid(dashboard: dashboard),
-      const SizedBox(height: 18),
-      TrackerCategoryBreakdown(dashboard: dashboard),
+      if (_activityCount == 0)
+        const TrackerEmptyState()
+      else ...[
+        TrackerStatGrid(dashboard: dashboard),
+        const SizedBox(height: 18),
+        TrackerCategoryBreakdown(dashboard: dashboard),
+        const SizedBox(height: 26),
+        TrackerRecentActivities(activities: _recent),
+        const SizedBox(height: 18),
+        const TrackerSourceNote(),
+      ],
     ];
   }
 }

@@ -391,6 +391,165 @@ class _TipBox extends StatelessWidget {
   );
 }
 
+/// Tiga aktivitas terakhir dalam satu kartu.
+class TrackerRecentActivities extends StatelessWidget {
+  const TrackerRecentActivities({
+    super.key,
+    required this.activities,
+    this.onSeeAll,
+    this.onActivityTap,
+  });
+
+  final List<Activity> activities;
+  final VoidCallback? onSeeAll;
+  final ValueChanged<Activity>? onActivityTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text('Riwayat terbaru', style: trackerHeading(22)),
+            ),
+          ),
+          if (onSeeAll != null)
+            TextButton(
+              onPressed: onSeeAll,
+              style: TextButton.styleFrom(
+                foregroundColor: trackerGreen,
+                textStyle: const TextStyle(
+                  fontFamily: 'Figtree',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('Lihat semua'),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      TrackerCard(
+        padding: EdgeInsets.zero,
+        radius: BorderRadius.circular(24),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (final (index, activity) in activities.indexed) ...[
+                if (index > 0)
+                  const Divider(height: 1, thickness: 1, color: trackerLine),
+                ActivityTile(
+                  activity: activity,
+                  onTap: onActivityTap == null
+                      ? null
+                      : () => onActivityTap!(activity),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Tampilan pertama saat pengguna belum pernah mencatat aktivitas.
+class TrackerEmptyState extends StatelessWidget {
+  const TrackerEmptyState({super.key, this.actions = const []});
+
+  /// Tombol ajakan mencatat, ditampilkan di bawah teks.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _DashedBorderPainter(
+      color: Color(0xFFA9997A),
+      radius: BorderRadius.only(
+        topLeft: Radius.circular(28),
+        topRight: Radius.circular(48),
+        bottomRight: Radius.circular(40),
+        bottomLeft: Radius.circular(34),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
+      child: Column(
+        children: [
+          const CircleAvatar(
+            radius: 26,
+            backgroundColor: Color(0xFFE1EEDC),
+            foregroundColor: trackerGreen,
+            child: Icon(Icons.spa_outlined),
+          ),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            child: Text(
+              'Belum ada aktivitas',
+              textAlign: TextAlign.center,
+              style: trackerHeading(22),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Catat perjalanan, pemakaian listrik, atau makananmu yang pertama '
+            'untuk mulai melihat jejak karbonmu.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, height: 1.5, color: trackerMuted),
+          ),
+          if (actions.isNotEmpty) ...[const SizedBox(height: 20), ...actions],
+        ],
+      ),
+    ),
+  );
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = radius.toRRect(Offset.zero & size).deflate(0.75);
+    canvas.drawRRect(shape, Paint()..color = trackerPaper);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final outline = Path()..addRRect(shape);
+    const dash = 6.0;
+    const gap = 5.0;
+    for (final metric in outline.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += dash + gap) {
+        canvas.drawPath(metric.extractPath(start, start + dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      color != oldDelegate.color || radius != oldDelegate.radius;
+}
+
+/// Catatan sumber data di bawah dashboard.
+class TrackerSourceNote extends StatelessWidget {
+  const TrackerSourceNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text(
+    'Faktor emisi dari Climatiq. Daging memakai faktor CONCITO/2-0 LCA '
+    '(Big Climate Database). Semua angka adalah perkiraan, bukan '
+    'pengukuran langsung.',
+    style: TextStyle(fontSize: 11, height: 1.5, color: trackerMuted),
+  );
+}
+
 /// Angka besar dengan satuan kecil di sebelahnya, misalnya "5,8 kg CO₂e".
 class _Amount extends StatelessWidget {
   const _Amount({required this.value});
