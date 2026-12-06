@@ -205,12 +205,23 @@ void main() {
     await show(delete);
     await tester.tap(delete);
     await tester.pumpAndSettle();
+    expect(find.text('Hapus akun ini?'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(deleteRequests, 0);
 
     await tester.tap(delete);
     await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(OutlinedButton, 'Hapus akun');
+    expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'hapus');
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'HAPUS');
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(deleteRequests, 0);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Kata sandi saat ini'),
       'kata-sandi-tes',

@@ -219,10 +219,12 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _delete() async {
+    if (!await confirmProfileDeletion(context) || !mounted) return;
+
     final fields = await promptProfileFields(
       context,
-      title: 'Hapus akun?',
-      description: 'Masukkan kata sandi untuk menghapus akun dan seluruh datanya secara permanen.',
+      title: 'Konfirmasi kata sandi',
+      description: 'Masukkan kata sandi saat ini untuk menghapus akunmu.',
       action: 'Hapus akun',
       fields: const [('Kata sandi saat ini', true)],
       destructive: true,
