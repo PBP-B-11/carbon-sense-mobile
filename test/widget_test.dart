@@ -11,21 +11,36 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    var requestCount = 0;
+    var accountRequests = 0;
+    final homeAuthorizations = <String?>[];
+    var progressRequests = 0;
     final client = MockClient((request) async {
-      requestCount++;
+      final authorization = request.headers['authorization'];
       switch ((request.method, request.url.path)) {
+        case ('GET', '/api/v1/home/'):
+          homeAuthorizations.add(authorization);
+          return http.Response('{}', 200);
+        case ('GET', '/api/v1/challenges/'):
+        case ('GET', '/api/v1/challenges/badges/'):
+          return http.Response('[]', 200);
+        case ('GET', '/api/v1/challenges/progress/'):
+          progressRequests++;
+          expect(authorization, 'Token token-rani');
+          return http.Response('{}', 200);
         case ('POST', '/api/v1/auth/login/'):
+          accountRequests++;
           expect(jsonDecode(request.body), {
             'username': 'rani',
             'password': 'sandi-tes',
           });
           return http.Response(jsonEncode({'token': 'token-rani'}), 200);
         case ('GET', '/api/v1/profile/'):
-          expect(request.headers['authorization'], 'Token token-rani');
+          accountRequests++;
+          expect(authorization, 'Token token-rani');
           return http.Response(jsonEncode({'username': 'rani'}), 200);
         case ('POST', '/api/v1/auth/logout/'):
-          expect(request.headers['authorization'], 'Token token-rani');
+          accountRequests++;
+          expect(authorization, 'Token token-rani');
           return http.Response('', 204);
       }
       fail('Unexpected request ${request.method} ${request.url.path}');
@@ -56,7 +71,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(PageView), findsNothing);
-    expect(requestCount, 0);
+    expect(accountRequests, 0);
+    expect(homeAuthorizations, [null]);
+    expect(progressRequests, 0);
 
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -81,7 +98,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Profil kamu'), findsOneWidget);
-    expect(requestCount, 0);
+    expect(accountRequests, 0);
 
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -101,7 +118,7 @@ void main() {
     await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
     expect(find.text('Pemulihan kata sandi belum tersedia.'), findsOneWidget);
-    expect(requestCount, 0);
+    expect(accountRequests, 0);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
 
@@ -117,6 +134,8 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsOneWidget);
+    expect(homeAuthorizations, [null, 'Token token-rani']);
+    expect(progressRequests, 1);
     await tester.tap(find.text('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);
@@ -130,6 +149,8 @@ void main() {
     expect(find.text('Profil kamu'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Mulai gratis'), findsNothing);
+    expect(homeAuthorizations, [null, 'Token token-rani', null]);
+    expect(progressRequests, 1);
     await tester.tap(find.text('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);

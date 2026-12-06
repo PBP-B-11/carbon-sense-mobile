@@ -62,10 +62,10 @@ class _NavigationShell extends StatefulWidget {
 
 class _NavigationShellState extends State<_NavigationShell> {
   late final _pages = [
-    const BerandaPage(),
+    BerandaPage(client: widget.client),
     const TrackerPage(),
     ProfilPage(client: widget.client),
-    const ChallengesPage(),
+    ChallengesPage(client: widget.client),
     const KomunitasPage(),
   ];
 
