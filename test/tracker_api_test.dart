@@ -141,4 +141,97 @@ void main() {
     expect(activity.emissionKg, 4.4625);
     expect(activity.date, DateTime(2026, 11, 30));
   });
+
+  test('estimate sends the form fields and returns kg CO2e', () async {
+    reply = (_) => jsonResponse({
+      'estimate': {'co2e': 1.6375, 'co2e_unit': 'kg'},
+    });
+
+    final co2e = await api.estimate(
+      ActivityInput(
+        type: ActivityType.carTravel,
+        quantity: 12.5,
+        date: DateTime(2026, 11, 3),
+        description: '  ke kampus ',
+      ),
+    );
+
+    expect(co2e, 1.6375);
+    expect(requests.single.method, 'POST');
+    expect(requests.single.url.path, '/api/v1/tracker/estimate/');
+    expect(jsonDecode(requests.single.body), {
+      'activity_type': 'car_travel',
+      'quantity': '12.50',
+      'date': '2026-11-03',
+      'description': 'ke kampus',
+    });
+  });
+
+  test('create, update and delete hit the right endpoints', () async {
+    reply = (request) => switch (request.method) {
+      'POST' => jsonResponse(activityJson, 201),
+      'PUT' => jsonResponse({...activityJson, 'quantity': '200.00'}),
+      _ => http.Response('', 204),
+    };
+    final input = ActivityInput(
+      type: ActivityType.beef,
+      quantity: 150,
+      date: DateTime(2026, 11, 30),
+    );
+
+    final created = await api.create(input);
+    final updated = await api.update(created.id, created.toInput());
+    await api.delete(created.id);
+
+    expect(requests.map((r) => '${r.method} ${r.url.path}'), [
+      'POST /api/v1/tracker/activities/',
+      'PUT /api/v1/tracker/activities/7/',
+      'DELETE /api/v1/tracker/activities/7/',
+    ]);
+    expect(updated.quantity, 200);
+  });
+
+  test('validation errors surface per field', () async {
+    reply = (_) => jsonResponse({
+      'quantity': ['Quantity must be greater than zero.'],
+    }, 400);
+
+    final input = ActivityInput(
+      type: ActivityType.electricity,
+      quantity: 0,
+      date: DateTime(2026, 11, 30),
+    );
+
+    await expectLater(
+      api.create(input),
+      throwsA(
+        isA<ApiException>().having(
+          (e) => e.fieldError('quantity'),
+          'quantity error',
+          'Quantity must be greater than zero.',
+        ),
+      ),
+    );
+  });
+
+  test('an unexpected response shape becomes a readable error', () async {
+    reply = (_) => jsonResponse({'estimate': null});
+
+    await expectLater(
+      api.estimate(
+        ActivityInput(
+          type: ActivityType.chicken,
+          quantity: 100,
+          date: DateTime(2026, 11, 30),
+        ),
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (e) => e.message,
+          'message',
+          'Respons server tidak dapat dibaca.',
+        ),
+      ),
+    );
+  });
 }
