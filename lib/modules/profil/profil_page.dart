@@ -8,6 +8,7 @@ import 'auth_welcome_page.dart';
 import 'profile_api.dart';
 import 'profile_dashboard.dart';
 import 'profile_dialogs.dart';
+import 'profile_edit_page.dart';
 
 class ProfilPage extends StatefulWidget {
   const ProfilPage({super.key, this.client, this.onHome});
@@ -22,9 +23,6 @@ class ProfilPage extends StatefulWidget {
 class _ProfilPageState extends State<ProfilPage> {
   late final _api = ProfileApi(widget.client ?? http.Client());
   final _scroll = ScrollController();
-  final _email = TextEditingController();
-  final _bio = TextEditingController();
-  final _password = TextEditingController();
 
   // shortcut: sesi bertahan selama aplikasi terbuka, gunakan penyimpanan aman untuk sesi lintas peluncuran.
   String? _token;
@@ -39,9 +37,6 @@ class _ProfilPageState extends State<ProfilPage> {
   void dispose() {
     if (widget.client == null) _api.client.close();
     _scroll.dispose();
-    _email.dispose();
-    _bio.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -92,9 +87,6 @@ class _ProfilPageState extends State<ProfilPage> {
 
   void _clearSession() {
     FocusManager.instance.primaryFocus?.unfocus();
-    _email.clear();
-    _bio.clear();
-    _password.clear();
     AuthSession.token.value = null;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
@@ -108,8 +100,6 @@ class _ProfilPageState extends State<ProfilPage> {
   Future<void> _loadProfile() async {
     final profile = await _request('GET', 'profile/');
     if (!mounted) return;
-    _email.text = profile['email'] as String? ?? '';
-    _bio.text = profile['bio'] as String? ?? '';
     setState(() => _profile = profile);
     await _loadWeather();
   }
@@ -133,32 +123,38 @@ class _ProfilPageState extends State<ProfilPage> {
     final city = await ProfileCityPicker.show(context, _api);
     if (city == null) return;
     await _run(() async {
-      final updated = await _request(
-        'PUT',
-        'profile/city/',
-        body: {'city': city.token},
-      );
+      await _updateCity(city);
       if (!mounted) return;
-      setState(() {
-        _profile = {...?_profile, ...updated};
-        _weather = null;
-        _weatherFailed = false;
-      });
       await _loadWeather();
       _notify('Perubahan disimpan.');
     });
   }
 
-  Future<void> _save() async {
-    final email = _email.text.trim();
-    final bio = _bio.text.trim();
-    final newPassword = _password.text;
-    _password.clear();
+  Future<void> _updateCity(ProfileCity city) async {
+    final updated = await _request(
+      'PUT',
+      'profile/city/',
+      body: {'city': city.token},
+    );
+    if (!mounted) return;
+    setState(() {
+      _profile = {...?_profile, ...updated};
+      _weather = null;
+      _weatherFailed = false;
+    });
+  }
+
+  Future<({bool close, String? savedCity})> _save(
+    String email,
+    String bio,
+    String newPassword,
+    ProfileCity? city,
+  ) async {
     final profileChanged =
         email != (_profile?['email'] ?? '') || bio != (_profile?['bio'] ?? '');
-    if (!profileChanged && newPassword.isEmpty) {
+    if (!profileChanged && city == null && newPassword.isEmpty) {
       _notify('Belum ada perubahan.');
-      return;
+      return (close: false, savedCity: null);
     }
 
     List<String>? credentials;
@@ -173,13 +169,17 @@ class _ProfilPageState extends State<ProfilPage> {
           ('Ulangi kata sandi baru', true),
         ],
       );
-      if (credentials == null) return;
+      if (credentials == null || !mounted) {
+        return (close: false, savedCity: null);
+      }
       if (credentials[1] != newPassword) {
         _notify('Ulangan kata sandi baru belum cocok.');
-        return;
+        return (close: false, savedCity: null);
       }
     }
 
+    var saved = false;
+    String? savedCity;
     await _run(() async {
       if (profileChanged) {
         final profile = await _request(
@@ -188,9 +188,14 @@ class _ProfilPageState extends State<ProfilPage> {
           body: {'email': email, 'bio': bio},
         );
         if (!mounted) return;
-        _email.text = profile['email'] as String? ?? '';
-        _bio.text = profile['bio'] as String? ?? '';
         setState(() => _profile = profile);
+      }
+      if (city != null) {
+        await _updateCity(city);
+        if (!mounted) return;
+        savedCity = _city;
+        await _loadWeather();
+        if (!mounted) return;
       }
       if (credentials != null) {
         await _request(
@@ -208,7 +213,9 @@ class _ProfilPageState extends State<ProfilPage> {
       } else {
         _notify('Perubahan disimpan.');
       }
+      saved = true;
     });
+    return (close: saved || _token == null, savedCity: savedCity);
   }
 
   Future<void> _delete() async {
@@ -447,125 +454,13 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _editProfile() async {
-    final form = GlobalKey<FormState>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: profilePaper,
-        title: Text('Ubah profil', style: profileHeading(24)),
-        scrollable: true,
-        content: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _field(
-                'Email',
-                _email,
-                keyboard: TextInputType.emailAddress,
-                hint: 'nama@contoh.id',
-                validator: (value) =>
-                    value != null &&
-                        value.trim().isNotEmpty &&
-                        !value.trim().contains('@')
-                    ? 'Masukkan alamat email yang valid.'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              _field(
-                'Bio',
-                _bio,
-                lines: 3,
-                hint: 'Ceritakan sedikit tentang dirimu',
-              ),
-              const SizedBox(height: 12),
-              _field(
-                'Kata sandi baru',
-                _password,
-                secret: true,
-                hint: 'Kosongkan bila tidak diubah',
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate()) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('Simpan perubahan'),
-          ),
-        ],
+    final profile = _profile;
+    if (profile == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProfileEditPage(profile: profile, api: _api, onSave: _save),
       ),
     );
-    if (!mounted) return;
-    if (confirmed == true) {
-      await _save();
-    } else {
-      _email.text = _profile?['email'] as String? ?? '';
-      _bio.text = _profile?['bio'] as String? ?? '';
-      _password.clear();
-    }
   }
-
-  Widget _label(String label) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(
-      label,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-    ),
-  );
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    String? hint,
-    String? Function(String?)? validator,
-    TextInputType? keyboard,
-    int lines = 1,
-    bool secret = false,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ExcludeSemantics(child: _label(label)),
-      Semantics(
-        label: label,
-        child: TextFormField(
-          controller: controller,
-          keyboardType: keyboard,
-          maxLines: lines,
-          obscureText: secret,
-          enableSuggestions: !secret,
-          autocorrect: !secret && keyboard != TextInputType.emailAddress,
-          style: const TextStyle(
-            fontFamily: 'Figtree',
-            color: profileInk,
-            fontSize: 15,
-          ),
-          validator: validator,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: profileMuted),
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: Color(0xFF8A7D60)),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
 }

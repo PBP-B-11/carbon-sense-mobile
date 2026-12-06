@@ -52,6 +52,37 @@ class ProfileCard extends StatelessWidget {
   );
 }
 
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({super.key, required this.username});
+
+  final String? username;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = username ?? '';
+    return ExcludeSemantics(
+      child: Container(
+        width: 68,
+        height: 68,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: csLichen,
+          shape: BoxShape.circle,
+          border: Border.all(color: profileInk, width: 2),
+        ),
+        child: name.isEmpty
+            ? const Icon(Icons.person_outline, color: profileInk)
+            : Text(
+                name.characters.take(2).toString().toUpperCase(),
+                style: profileHeading(22, color: csBrand),
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.5),
+              ),
+      ),
+    );
+  }
+}
+
 class ProfileSummary extends StatelessWidget {
   const ProfileSummary({super.key, required this.profile});
 
@@ -76,24 +107,7 @@ class ProfileSummary extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 68,
-                height: 68,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: csLichen,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: profileInk, width: 2),
-                ),
-                child: ExcludeSemantics(
-                  child: username == null || username.isEmpty
-                      ? const Icon(Icons.person_outline, color: profileInk)
-                      : Text(
-                          username.characters.take(2).toString().toUpperCase(),
-                          style: profileHeading(22, color: csBrand),
-                        ),
-                ),
-              ),
+              ProfileAvatar(username: username),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
