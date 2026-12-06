@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../shared/auth_session.dart';
+import 'auth_welcome_page.dart';
 import 'profile_api.dart';
-import 'profile_auth_page.dart';
 import 'profile_dashboard.dart';
 import 'profile_dialogs.dart';
 
@@ -71,8 +71,8 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _login() async {
-    final token = await Navigator.of(context).push(
-      MaterialPageRoute<String>(builder: (_) => ProfileAuthPage(api: _api)),
+    final token = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => AuthWelcomePage(api: _api)),
     );
     if (token == null || !mounted) return;
     await _run(() async {
@@ -310,18 +310,7 @@ class _ProfilPageState extends State<ProfilPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Profil dan', style: profileHeading(42)),
-                              Stack(
-                                children: [
-                                  const Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 5,
-                                    height: 6,
-                                    child: ColoredBox(color: Color(0xFF118DC8)),
-                                  ),
-                                  Text('lingkungan', style: profileHeading(42)),
-                                ],
-                              ),
+                              Text('lingkungan', style: profileHeading(42)),
                             ],
                           ),
                         ),
