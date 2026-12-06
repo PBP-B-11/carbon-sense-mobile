@@ -66,6 +66,8 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
+    expect(find.text('Community'), findsOneWidget);
+    expect(find.byTooltip('Beranda'), findsOneWidget);
     expect(
       find.text('Masuk untuk melihat profil dan aktivitasmu.'),
       findsOneWidget,
@@ -136,14 +138,16 @@ void main() {
     expect(find.text('@rani'), findsOneWidget);
     expect(homeAuthorizations, [null, 'Token token-rani']);
     expect(progressRequests, 1);
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsOneWidget);
-    await tester.tap(find.text('Keluar'));
+    final logout = find.widgetWithText(ListTile, 'Keluar');
+    await tester.ensureVisible(logout);
+    await tester.tap(logout);
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsNothing);
     expect(find.text('Profil kamu'), findsOneWidget);
@@ -151,7 +155,7 @@ void main() {
     expect(find.text('Mulai gratis'), findsNothing);
     expect(homeAuthorizations, [null, 'Token token-rani', null]);
     expect(progressRequests, 1);
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);
     expect(tester.takeException(), isNull);

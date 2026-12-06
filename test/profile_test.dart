@@ -130,6 +130,15 @@ void main() {
     );
     expect(find.text('Cuaca dan udara di Depok'), findsOneWidget);
     expect(find.text('Kualitas udara sedang'), findsOneWidget);
+    expect(find.text('31°C'), findsOneWidget);
+    expect(find.text('128'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
+    expect(
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, 'Notifikasi'))
+          .enabled,
+      isFalse,
+    );
 
     Future<void> show(Finder finder) async {
       await tester.scrollUntilVisible(
@@ -140,7 +149,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final city = find.widgetWithText(OutlinedButton, 'Depok');
+    final city = find.widgetWithText(ListTile, 'Kota domisili');
     await show(city);
     await tester.tap(city);
     await tester.pumpAndSettle();
@@ -152,18 +161,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bogor, Jawa Barat'));
     await tester.pumpAndSettle();
+    expect(profile['city_name'], 'Bogor');
+    expect(find.text('Cuaca dan udara di Bogor'), findsOneWidget);
 
+    final edit = find.widgetWithText(ListTile, 'Ubah profil');
+    await show(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
     final bio = find.widgetWithText(TextFormField, 'Pengguna KRL setia.');
     await tester.enterText(bio, 'Naik kereta setiap hari.');
     final save = find.widgetWithText(FilledButton, 'Simpan perubahan');
-    await show(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
 
     expect(find.text('Perubahan disimpan.'), findsOneWidget);
-    expect(profile['city_name'], 'Bogor');
+    expect(find.text('Naik kereta setiap hari.'), findsOneWidget);
 
-    final delete = find.widgetWithText(OutlinedButton, 'Hapus akun');
+    final delete = find.widgetWithText(ListTile, 'Hapus akun');
     await show(delete);
     await tester.tap(delete);
     await tester.pumpAndSettle();
@@ -181,7 +195,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(deleteRequests, 1);
     expect(find.text('Akun dihapus.'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(delete).onPressed, isNull);
+    expect(delete, findsNothing);
+    expect(find.text('Profil kamu'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
