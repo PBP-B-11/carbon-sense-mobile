@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'modules/beranda/beranda_page.dart';
 import 'modules/challenges/challenges_page.dart';
@@ -12,7 +13,9 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.client});
+
+  final http.Client? client;
 
   @override
   Widget build(BuildContext context) {
@@ -43,25 +46,27 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const _NavigationShell(),
+      home: _NavigationShell(client: client),
     );
   }
 }
 
 class _NavigationShell extends StatefulWidget {
-  const _NavigationShell();
+  const _NavigationShell({required this.client});
+
+  final http.Client? client;
 
   @override
   State<_NavigationShell> createState() => _NavigationShellState();
 }
 
 class _NavigationShellState extends State<_NavigationShell> {
-  static const _pages = [
-    BerandaPage(),
-    TrackerPage(),
-    ProfilPage(),
-    ChallengesPage(),
-    KomunitasPage(),
+  late final _pages = [
+    const BerandaPage(),
+    const TrackerPage(),
+    ProfilPage(client: widget.client),
+    const ChallengesPage(),
+    const KomunitasPage(),
   ];
 
   static const _destinations = [

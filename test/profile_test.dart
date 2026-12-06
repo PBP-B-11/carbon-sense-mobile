@@ -103,10 +103,12 @@ void main() {
     expect(find.text('Profil kamu'), findsOneWidget);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Carbon Sense'), findsOneWidget);
+    await tester.tap(find.text('Saya sudah punya akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selamat datang kembali'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
 
-    Finder field(String label) => find.widgetWithText(TextFormField, label);
+    Finder field(String label) => find.byKey(ValueKey(label));
 
     final submit = find.widgetWithText(FilledButton, 'Masuk');
     await tester.enterText(field('Nama pengguna'), 'naufal');
@@ -171,7 +173,10 @@ void main() {
 
     await tester.tap(delete);
     await tester.pumpAndSettle();
-    await tester.enterText(field('Kata sandi saat ini'), 'kata-sandi-tes');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kata sandi saat ini'),
+      'kata-sandi-tes',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Hapus akun'));
     await tester.pumpAndSettle();
     expect(deleteRequests, 1);
@@ -233,6 +238,8 @@ void main() {
     );
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Saya sudah punya akun'));
+    await tester.pumpAndSettle();
 
     Future<void> tap(Finder finder) async {
       await tester.ensureVisible(finder);
@@ -241,29 +248,46 @@ void main() {
     }
 
     Future<void> enter(String label, String value) async {
-      final input = find.widgetWithText(TextFormField, label);
+      final input = find.byKey(ValueKey(label));
       await tester.ensureVisible(input);
       await tester.enterText(input, value);
     }
 
     await enter('Nama pengguna', 'rani');
-    final showRegister = find.text('Belum punya akun? Daftar');
+    final showRegister = find.text('Belum punya akun? Daftar sekarang');
     await tap(showRegister);
-    expect(find.text('Daftar akun'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Buat akun'), findsOneWidget);
     await tap(find.text('Sudah punya akun? Masuk'));
-    expect(find.text('Masuk ke Carbon Sense'), findsOneWidget);
+    expect(find.text('Selamat datang kembali'), findsOneWidget);
     expect(find.text('rani'), findsOneWidget);
     await tap(showRegister);
 
     await enter('Email', 'rani@contoh.id');
-    await enter('Kata sandi', 'KataSandiTes123!');
-    await enter('Konfirmasi kata sandi', 'salah');
-    final register = find.widgetWithText(FilledButton, 'Daftar');
+    await enter('Kata sandi', 'pendek');
+    await enter('Ulangi kata sandi', 'salah');
+    final register = find.widgetWithText(FilledButton, 'Buat akun');
     await tap(register);
     expect(find.text('Pilih kota domisili.'), findsOneWidget);
-    expect(find.text('Kata sandi belum cocok.'), findsOneWidget);
+    expect(find.text('Pakai minimal 8 karakter.'), findsOneWidget);
+    expect(find.text('Kata sandi belum sama.'), findsOneWidget);
     expect(registerRequests, 0);
 
+    final password = find.byKey(const ValueKey('Kata sandi'));
+    final confirmation = find.byKey(const ValueKey('Ulangi kata sandi'));
+    bool isHidden(Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .obscureText;
+
+    await tap(find.descendant(of: confirmation, matching: find.text('Lihat')));
+    expect(isHidden(confirmation), isFalse);
+    expect(isHidden(password), isTrue);
+    await tap(find.descendant(of: password, matching: find.text('Lihat')));
+    expect(isHidden(password), isFalse);
+    expect(isHidden(confirmation), isFalse);
+
+    await enter('Kata sandi', 'KataSandiTes123!');
     await tap(find.widgetWithText(OutlinedButton, 'Pilih kota'));
     await tester.enterText(
       find.widgetWithText(TextField, 'Cari nama kota'),
@@ -271,11 +295,11 @@ void main() {
     );
     await tap(find.byTooltip('Cari'));
     await tap(find.text('Bogor, Jawa Barat'));
-    await enter('Konfirmasi kata sandi', 'KataSandiTes123!');
+    await enter('Ulangi kata sandi', 'KataSandiTes123!');
     await tap(register);
 
     expect(registerRequests, 1);
-    expect(find.text('Daftar akun'), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Buat akun'), findsNothing);
     expect(find.text('@rani'), findsOneWidget);
     expect(find.text('Cuaca dan udara di Bogor'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);
