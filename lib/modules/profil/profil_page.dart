@@ -24,14 +24,21 @@ class _ProfilPageState extends State<ProfilPage> {
   late final _api = ProfileApi(widget.client ?? http.Client());
   final _scroll = ScrollController();
 
-  // shortcut: sesi bertahan selama aplikasi terbuka, gunakan penyimpanan aman untuk sesi lintas peluncuran.
-  String? _token;
+  late String? _token = AuthSession.token.value;
   Map<String, dynamic>? _profile;
   Map<String, dynamic>? _weather;
   bool _weatherFailed = false;
   bool _busy = false;
 
   String get _city => _profile?['city_name'] as String? ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_token != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run(_loadProfile));
+    }
+  }
 
   @override
   void dispose() {
@@ -53,7 +60,7 @@ class _ProfilPageState extends State<ProfilPage> {
       await action();
     } on ProfileApiException catch (error) {
       if (!mounted) return;
-      if (error.statusCode == 401) _clearSession();
+      if (error.statusCode == 401) await _clearSession();
       _notify(error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -74,7 +81,7 @@ class _ProfilPageState extends State<ProfilPage> {
     );
     if (token == null || !mounted) return;
     await _run(() async {
-      AuthSession.token.value = token;
+      await AuthSession.set(token);
       setState(() => _token = token);
       await _loadProfile();
     });
@@ -82,12 +89,12 @@ class _ProfilPageState extends State<ProfilPage> {
 
   Future<void> _logout() => _run(() async {
     await _request('POST', 'auth/logout/');
-    if (mounted) _clearSession();
+    if (mounted) await _clearSession();
   });
 
-  void _clearSession() {
+  Future<void> _clearSession() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    AuthSession.token.value = null;
+    await AuthSession.set(null);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _token = null;
@@ -208,7 +215,7 @@ class _ProfilPageState extends State<ProfilPage> {
           },
         );
         if (!mounted) return;
-        _clearSession();
+        await _clearSession();
         _notify('Kata sandi diubah. Silakan masuk kembali.');
       } else {
         _notify('Perubahan disimpan.');
@@ -237,7 +244,7 @@ class _ProfilPageState extends State<ProfilPage> {
         body: {'password': fields[0], 'confirm': true},
       );
       if (!mounted) return;
-      _clearSession();
+      await _clearSession();
       _notify('Akun dihapus.');
     });
   }
