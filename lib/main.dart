@@ -76,10 +76,12 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isProfile = _pages[_selectedIndex] is ProfilPage;
+    // Profil dan Tracker memakai header dan navigasi pil dari design system.
+    final page = _pages[_selectedIndex];
+    final usesPillNavigation = page is ProfilPage || page is TrackerPage;
 
     return Scaffold(
-      appBar: isProfile
+      appBar: usesPillNavigation
           ? null
           : AppBar(
               title: const Row(
@@ -91,7 +93,7 @@ class _NavigationShellState extends State<_NavigationShell> {
               ),
             ),
       body: IndexedStack(index: _selectedIndex, children: _pages),
-      bottomNavigationBar: isProfile
+      bottomNavigationBar: usesPillNavigation
           ? _profileNavigation()
           : NavigationBar(
               selectedIndex: _selectedIndex,

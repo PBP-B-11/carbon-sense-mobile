@@ -39,11 +39,14 @@ class _ProfilPageState extends State<ProfilPage> {
     AppSession.token.addListener(_onSessionChanged);
   }
 
-  // Modul lain dapat menghapus sesi, misalnya setelah token ditolak dengan 401.
+  // Modul lain dapat mengisi sesi (masuk dari Tracker) atau menghapusnya,
+  // misalnya setelah token ditolak dengan 401.
   void _onSessionChanged() {
     if (!mounted) return;
     if (_token == null && _profile != null) {
       _clearSession();
+    } else if (_token != null && _profile == null && !_busy) {
+      _run(_loadProfile);
     } else {
       setState(() {});
     }

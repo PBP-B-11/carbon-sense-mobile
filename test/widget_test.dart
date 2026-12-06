@@ -8,7 +8,7 @@ void main() {
     expect(find.text('Jejak karbonmu'), findsOneWidget);
 
     const destinations = [
-      ('Tracker', 'Carbon Tracker'),
+      ('Tracker', 'Dashboard emisi'),
       ('Profil', 'Profil dan'),
       ('Challenges', 'Eco-Challenges'),
       ('Komunitas', 'Green Community'),

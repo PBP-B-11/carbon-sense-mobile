@@ -1,16 +1,244 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
-import '../module_intro.dart';
+import '../../core/api_client.dart';
+import '../../core/session.dart';
+import '../profil/profile_api.dart';
+import '../profil/profile_auth_page.dart';
+import 'tracker_api.dart';
+import 'tracker_models.dart';
+import 'tracker_style.dart';
+import 'tracker_widgets.dart';
 
-class TrackerPage extends StatelessWidget {
-  const TrackerPage({super.key});
+class TrackerPage extends StatefulWidget {
+  const TrackerPage({super.key, this.client});
+
+  final http.Client? client;
+
+  @override
+  State<TrackerPage> createState() => _TrackerPageState();
+}
+
+class _TrackerPageState extends State<TrackerPage> {
+  late final _client = widget.client ?? http.Client();
+  late final _api = TrackerApi(ApiClient(_client));
+
+  TrackerDashboard? _dashboard;
+  bool _loading = false;
+  String? _error;
+
+  // Respons lama diabaikan bila pengguna sudah keluar atau memuat ulang.
+  int _loadId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    AppSession.token.addListener(_onSessionChanged);
+    if (AppSession.isSignedIn) _load();
+  }
+
+  @override
+  void dispose() {
+    AppSession.token.removeListener(_onSessionChanged);
+    if (widget.client == null) _client.close();
+    super.dispose();
+  }
+
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (AppSession.isSignedIn) {
+      _load();
+    } else {
+      setState(() {
+        _loadId++;
+        _dashboard = null;
+        _loading = false;
+        _error = null;
+      });
+    }
+  }
+
+  Future<void> _load() async {
+    final id = ++_loadId;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      // Kartu memakai periode bulan; nilai hari ini dan minggu ini selalu ikut.
+      final dashboard = await _api.dashboard(TrackerPeriod.month);
+      if (!mounted || id != _loadId) return;
+      setState(() => _dashboard = dashboard);
+    } on ApiException catch (error) {
+      if (!mounted || id != _loadId) return;
+      setState(() => _error = error.message);
+    } finally {
+      if (mounted && id == _loadId) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _signIn() async {
+    final token = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => ProfileAuthPage(api: ProfileApi(_client)),
+      ),
+    );
+    if (token != null) AppSession.token.value = token;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const ModuleIntro(
-      icon: Icons.bar_chart,
-      title: 'Carbon Tracker',
-      description: 'Catat aktivitas harian dan pantau emisinya.',
+    final signedIn = AppSession.isSignedIn;
+
+    return SafeArea(
+      bottom: false,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 15,
+          color: trackerInk,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: trackerWidth),
+            child: RefreshIndicator(
+              color: trackerGreen,
+              onRefresh: signedIn ? _load : () async {},
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  _header(),
+                  const SizedBox(height: 20),
+                  ..._body(signedIn),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Modul 1, Carbon Tracker', style: trackerEyebrow()),
+      const SizedBox(height: 4),
+      Semantics(
+        header: true,
+        child: Text('Dashboard emisi', style: trackerHeading(34)),
+      ),
+    ],
+  );
+
+  List<Widget> _body(bool signedIn) {
+    if (!signedIn) return [_SignedOutCard(onSignIn: _signIn)];
+
+    final dashboard = _dashboard;
+    if (dashboard == null) {
+      if (_error case final error?) {
+        return [_ErrorCard(message: error, onRetry: _load)];
+      }
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: trackerGreen,
+              semanticsLabel: 'Memuat dashboard emisi',
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      if (_loading)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: LinearProgressIndicator(
+            color: trackerGreen,
+            semanticsLabel: 'Memperbarui dashboard emisi',
+          ),
+        ),
+      if (_error case final error?)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _ErrorCard(message: error, onRetry: _loading ? null : _load),
+        ),
+    ];
+  }
+}
+
+class _SignedOutCard extends StatelessWidget {
+  const _SignedOutCard({required this.onSignIn});
+
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) => TrackerCard(
+    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+    radius: const BorderRadius.only(
+      topLeft: Radius.circular(24),
+      topRight: Radius.circular(48),
+      bottomRight: Radius.circular(34),
+      bottomLeft: Radius.circular(38),
+    ),
+    child: Column(
+      children: [
+        const CircleAvatar(
+          radius: 26,
+          backgroundColor: Color(0xFFE1EEDC),
+          foregroundColor: trackerGreen,
+          child: Icon(Icons.eco_outlined),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Masuk untuk mulai mencatat',
+          textAlign: TextAlign.center,
+          style: trackerHeading(22),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Catat perjalanan, pemakaian listrik, atau makananmu untuk melihat '
+          'jejak karbonmu.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: trackerMuted, height: 1.5),
+        ),
+        const SizedBox(height: 18),
+        TrackerPrimaryButton(
+          label: 'Masuk',
+          icon: Icons.login,
+          onPressed: onSignIn,
+        ),
+      ],
+    ),
+  );
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => TrackerCard(
+    border: const Color(0xFFF5B7AD),
+    child: Row(
+      children: [
+        const Icon(Icons.cloud_off_outlined, color: Color(0xFFA9231D)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(message, style: const TextStyle(height: 1.4))),
+        const SizedBox(width: 8),
+        TextButton(
+          onPressed: onRetry,
+          style: TextButton.styleFrom(foregroundColor: trackerGreen),
+          child: const Text('Coba lagi'),
+        ),
+      ],
+    ),
+  );
 }
