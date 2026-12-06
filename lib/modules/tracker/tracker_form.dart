@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'tracker_models.dart';
+import 'tracker_style.dart';
+import 'tracker_widgets.dart';
+
+const _danger = Color(0xFFA9231D);
+
+/// Membuka sheet "Catat aktivitas".
+Future<void> showActivitySheet(
+  BuildContext context, {
+  ActivityType initialType = ActivityType.carTravel,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  backgroundColor: trackerPaper,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  ),
+  builder: (_) => ActivitySheet(initialType: initialType),
+);
+
+/// Ubah teks seperti "12,5" atau "12.5" menjadi angka, atau `null` jika salah.
+double? parseQuantity(String text) {
+  final value = text.trim();
+  if (!RegExp(r'^\d+([.,]\d+)?$').hasMatch(value)) return null;
+  return double.parse(value.replaceAll(',', '.'));
+}
+
+/// Validasi kuantitas sesuai DecimalField server (maks. 2 desimal).
+String? validateQuantity(String? text) {
+  final value = text?.trim() ?? '';
+  if (value.isEmpty) return 'Isi jumlahnya dulu.';
+  final quantity = parseQuantity(value);
+  if (quantity == null) return 'Masukkan angka, misalnya 12,5.';
+  if (quantity <= 0) return 'Jumlah harus lebih dari nol.';
+  if (RegExp(r'[.,]\d{3,}$').hasMatch(value)) {
+    return 'Maksimal dua angka di belakang koma.';
+  }
+  if (quantity >= 100000000) return 'Jumlahnya terlalu besar.';
+  return null;
+}
+
+/// Pilihan jenis untuk tiap kategori. Listrik tidak punya pilihan jenis.
+const _typesByCategory = {
+  ActivityCategory.transport: [ActivityType.carTravel],
+  ActivityCategory.electricity: [ActivityType.electricity],
+  ActivityCategory.food: [ActivityType.chicken, ActivityType.beef],
+};
+
+class ActivitySheet extends StatefulWidget {
+  const ActivitySheet({super.key, this.initialType = ActivityType.carTravel});
+
+  final ActivityType initialType;
+
+  @override
+  State<ActivitySheet> createState() => _ActivitySheetState();
+}
+
+class _ActivitySheetState extends State<ActivitySheet> {
+  final _form = GlobalKey<FormState>();
+  final _quantity = TextEditingController();
+  final _note = TextEditingController();
+  late ActivityType _type = widget.initialType;
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
+
+  @override
+  void dispose() {
+    _quantity.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _selectCategory(ActivityCategory category) {
+    if (category == _type.category) return;
+    setState(() {
+      _type = _typesByCategory[category]!.first;
+      // Satuan berubah, jadi angka lama tidak lagi berarti.
+      _quantity.clear();
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(today.year - 1, 1, 1),
+      lastDate: today,
+      helpText: 'Tanggal aktivitas',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final category = _type.category;
+    final types = _typesByCategory[category]!;
+    final field = _QuantityCopy.of(_type);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: 'Figtree', color: trackerInk),
+          child: Form(
+            key: _form,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Catat aktivitas',
+                          style: trackerHeading(24),
+                        ),
+                      ),
+                    ),
+                    IconButton.filled(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Tutup',
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFE6DCC6),
+                        foregroundColor: trackerInk,
+                      ),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const _Label('Kategori'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in ActivityCategory.values)
+                      TrackerChip(
+                        label: option.label,
+                        icon: option.icon,
+                        strong: true,
+                        selected: option == category,
+                        onTap: () => _selectCategory(option),
+                      ),
+                  ],
+                ),
+                if (types.length > 1 ||
+                    category == ActivityCategory.transport) ...[
+                  const SizedBox(height: 18),
+                  _Label(
+                    category == ActivityCategory.food
+                        ? 'Jenis daging'
+                        : 'Jenis kendaraan',
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in types)
+                        TrackerChip(
+                          label: option.label,
+                          icon: option.icon,
+                          selected: option == _type,
+                          onTap: () => setState(() => _type = option),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _QuantityField(
+                        controller: _quantity,
+                        copy: field,
+                        unit: _type.unit,
+                        // Chip berat daging ikut menyala saat angkanya cocok.
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _DateField(date: _date, onTap: _pickDate),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                // Petunjuk dibuat selebar sheet agar tidak terpotong.
+                Text(
+                  field.helper,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: trackerMuted,
+                  ),
+                ),
+                if (_type.isMeat) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final grams in const [100, 150, 200])
+                        TrackerChip(
+                          label: '$grams g',
+                          selected: parseQuantity(_quantity.text) == grams,
+                          onTap: () =>
+                              setState(() => _quantity.text = '$grams'),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const _Label('Catatan (opsional)'),
+                TextFormField(
+                  controller: _note,
+                  style: const TextStyle(fontFamily: 'Figtree', fontSize: 15),
+                  maxLength: 255,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: _inputDecoration(
+                    hint: 'Contoh: perjalanan ke kampus',
+                  ).copyWith(counterText: ''),
+                ),
+                const SizedBox(height: 22),
+                const TrackerPrimaryButton(
+                  label: 'Simpan aktivitas',
+                  expand: true,
+                  onPressed: null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Teks label, petunjuk, dan contoh untuk kolom jumlah per jenis aktivitas.
+class _QuantityCopy {
+  const _QuantityCopy(this.label, this.hint, this.helper);
+
+  final String label;
+  final String hint;
+  final String helper;
+
+  static _QuantityCopy of(ActivityType type) => switch (type) {
+    ActivityType.carTravel => const _QuantityCopy(
+      'Jarak tempuh',
+      'Misalnya 12,5',
+      'Perkiraan juga boleh.',
+    ),
+    ActivityType.electricity => const _QuantityCopy(
+      'Pemakaian listrik',
+      'Misalnya 3,5',
+      'Lihat meteran, atau daya (kW) × jam pemakaian.',
+    ),
+    ActivityType.chicken || ActivityType.beef => const _QuantityCopy(
+      'Berat daging mentah',
+      'Misalnya 150',
+      'Perkiraan berat mentah, bukan berat seluruh hidangan.',
+    ),
+  };
+}
+
+InputDecoration _inputDecoration({String? hint, String? suffix}) {
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(fontFamily: 'Figtree', color: trackerMuted),
+    suffixText: suffix,
+    suffixStyle: const TextStyle(
+      fontFamily: 'Figtree',
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: trackerInk,
+    ),
+    isDense: true,
+    filled: true,
+    fillColor: trackerPaper,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    enabledBorder: border(const Color(0xFF8A7D60)),
+    focusedBorder: border(trackerInk, 2),
+    errorBorder: border(_danger),
+    focusedErrorBorder: border(_danger, 2),
+    errorStyle: const TextStyle(
+      fontFamily: 'Figtree',
+      color: _danger,
+      fontSize: 12,
+    ),
+    errorMaxLines: 2,
+    helperMaxLines: 2,
+    helperStyle: const TextStyle(
+      fontFamily: 'Figtree',
+      color: trackerMuted,
+      fontSize: 12,
+    ),
+  );
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _QuantityField extends StatelessWidget {
+  const _QuantityField({
+    required this.controller,
+    required this.copy,
+    required this.unit,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final _QuantityCopy copy;
+  final String unit;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ExcludeSemantics(child: _Label(copy.label)),
+      Semantics(
+        label: '${copy.label} dalam $unit',
+        child: TextFormField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+          ],
+          validator: validateQuantity,
+          onChanged: onChanged,
+          style: const TextStyle(fontFamily: 'Figtree', fontSize: 15),
+          decoration: _inputDecoration(hint: copy.hint, suffix: unit),
+        ),
+      ),
+    ],
+  );
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({required this.date, required this.onTap});
+
+  final DateTime date;
+  final VoidCallback onTap;
+
+  String get _label {
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (date == today) return 'Hari ini';
+    if (date == today.subtract(const Duration(days: 1))) return 'Kemarin';
+    return '${formatShortDate(date)} ${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const ExcludeSemantics(child: _Label('Tanggal')),
+      Semantics(
+        button: true,
+        label: 'Tanggal aktivitas, $_label',
+        excludeSemantics: true,
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            foregroundColor: trackerInk,
+            backgroundColor: trackerPaper,
+            side: const BorderSide(color: Color(0xFF8A7D60)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _label,
+                  style: const TextStyle(
+                    fontFamily: 'Figtree',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+              const Icon(Icons.expand_more, size: 20),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}

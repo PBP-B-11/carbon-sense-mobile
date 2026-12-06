@@ -188,4 +188,28 @@ void main() {
     expect(find.text('Naik mobil 3 km'), findsOneWidget);
     expect(find.text('Naik mobil 4 km'), findsNothing);
   });
+
+  testWidgets('the add button opens the activity sheet', (tester) async {
+    AppSession.token.value = 'abc123';
+    await pumpTracker(tester);
+
+    await tester.tap(find.text('Tambah aktivitas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Catat aktivitas'), findsOneWidget);
+    expect(find.text('Jarak tempuh'), findsOneWidget);
+  });
+
+  testWidgets('quick chips open the sheet on that activity', (tester) async {
+    AppSession.token.value = 'abc123';
+    reply = server(activities: 0);
+    await pumpTracker(tester);
+    expect(find.text('Tambah aktivitas'), findsNothing);
+
+    await tester.tap(find.text('Listrik'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Catat aktivitas'), findsOneWidget);
+    expect(find.text('Pemakaian listrik'), findsOneWidget);
+  });
 }

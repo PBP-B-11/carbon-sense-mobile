@@ -7,6 +7,7 @@ import '../profil/profile_api.dart';
 import '../profil/profile_auth_page.dart';
 import 'tracker_api.dart';
 import 'tracker_dashboard.dart';
+import 'tracker_form.dart';
 import 'tracker_models.dart';
 import 'tracker_style.dart';
 import 'tracker_widgets.dart';
@@ -90,6 +91,10 @@ class _TrackerPageState extends State<TrackerPage> {
     }
   }
 
+  Future<void> _openSheet([
+    ActivityType initialType = ActivityType.carTravel,
+  ]) => showActivitySheet(context, initialType: initialType);
+
   Future<void> _signIn() async {
     final token = await Navigator.of(context).push(
       MaterialPageRoute<String>(
@@ -115,18 +120,33 @@ class _TrackerPageState extends State<TrackerPage> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: trackerWidth),
-            child: RefreshIndicator(
-              color: trackerGreen,
-              onRefresh: signedIn ? _load : () async {},
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                children: [
-                  _header(),
-                  const SizedBox(height: 20),
-                  ..._body(signedIn),
-                ],
-              ),
+            child: Stack(
+              children: [
+                RefreshIndicator(
+                  color: trackerGreen,
+                  onRefresh: signedIn ? _load : () async {},
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    // Ruang bawah agar tombol tambah tidak menutupi konten.
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    children: [
+                      _header(),
+                      const SizedBox(height: 20),
+                      ..._body(signedIn),
+                    ],
+                  ),
+                ),
+                if (signedIn && _dashboard != null && _activityCount > 0)
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: TrackerPrimaryButton(
+                      label: 'Tambah aktivitas',
+                      icon: Icons.add,
+                      onPressed: _openSheet,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -181,9 +201,37 @@ class _TrackerPageState extends State<TrackerPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _ErrorCard(message: error, onRetry: _loading ? null : _load),
         ),
-      if (_activityCount == 0)
-        const TrackerEmptyState()
-      else ...[
+      if (_activityCount == 0) ...[
+        TrackerEmptyState(
+          actions: [
+            TrackerPrimaryButton(
+              label: 'Catat aktivitas pertama',
+              icon: Icons.add,
+              onPressed: _openSheet,
+            ),
+          ],
+        ),
+        const SizedBox(height: 26),
+        Text('Mulai dari yang paling sering', style: trackerHeading(18)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final type in const [
+              ActivityType.carTravel,
+              ActivityType.electricity,
+              ActivityType.chicken,
+            ])
+              TrackerChip(
+                label: type.label,
+                icon: type.icon,
+                selected: false,
+                onTap: () => _openSheet(type),
+              ),
+          ],
+        ),
+      ] else ...[
         TrackerStatGrid(dashboard: dashboard),
         const SizedBox(height: 18),
         TrackerCategoryBreakdown(dashboard: dashboard),
