@@ -1,0 +1,209 @@
+import 'dart:convert';
+
+import 'package:carbon_sense_mobile/modules/komunitas/community_api.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/community_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  http.Response jsonResponse(
+    Object data, [
+    int status = 200,
+    Map<String, String> headers = const {},
+  ]) => http.Response.bytes(
+    utf8.encode(jsonEncode(data)),
+    status,
+    headers: {'content-type': 'application/json', ...headers},
+  );
+
+  const postJson = {
+    'id': '11111111-1111-1111-1111-111111111111',
+    'author': 'rani',
+    'category': 'berita',
+    'content': '',
+    'news_title': 'Hutan kota bertambah',
+    'news_source': 'Media Hijau',
+    'news_url': 'https://example.com/hutan',
+    'news_snippet': 'Ringkasan berita.',
+    'created_at': '2026-10-30T07:01:12.133046Z',
+    'updated_at': '2026-10-30T07:01:12.133060Z',
+    'like_count': 3,
+    'comment_count': 1,
+    'is_liked': true,
+  };
+
+  const commentJson = {
+    'id': 7,
+    'post': '11111111-1111-1111-1111-111111111111',
+    'author': 'budi',
+    'content': 'Setuju 🌱',
+    'created_at': '2026-10-30T08:00:00Z',
+  };
+
+  Matcher apiError(String message, [int? status]) => throwsA(
+    isA<CommunityApiException>()
+        .having((e) => e.message, 'message', message)
+        .having((e) => e.statusCode, 'statusCode', status),
+  );
+
+  test('fetchPosts sends filters and parses one page', () async {
+    late http.Request sent;
+    final api = CommunityApi(
+      MockClient((request) async {
+        sent = request;
+        return jsonResponse({
+          'count': 11,
+          'next': 'http://example.com/?page=3',
+          'previous': null,
+          'results': [postJson],
+        });
+      }),
+    );
+
+    final page = await api.fetchPosts(
+      page: 2,
+      category: PostCategory.berita,
+      query: ' hutan ',
+      token: 'abc',
+    );
+
+    expect(sent.url.path, endsWith('/community/posts/'));
+    expect(sent.url.queryParameters, {
+      'page': '2',
+      'category': 'berita',
+      'q': 'hutan',
+    });
+    expect(sent.headers['Authorization'], 'Token abc');
+    expect(page.hasNext, isTrue);
+    expect(page.items.single.category, PostCategory.berita);
+    expect(page.items.single.hasNews, isTrue);
+    expect(page.items.single.likeCount, 3);
+    expect(page.items.single.isLiked, isTrue);
+  });
+
+  test('guests send no token and the last page has no next', () async {
+    late http.Request sent;
+    final api = CommunityApi(
+      MockClient((request) async {
+        sent = request;
+        return jsonResponse({
+          'next': null,
+          'results': [commentJson],
+        });
+      }),
+    );
+
+    final page = await api.fetchComments('p1');
+
+    expect(sent.headers.containsKey('Authorization'), isFalse);
+    expect(page.hasNext, isFalse);
+    expect(page.items.single.content, 'Setuju 🌱');
+  });
+
+  test('writes use the expected method, path, and body', () async {
+    final sent = <http.Request>[];
+    final api = CommunityApi(
+      MockClient((request) async {
+        sent.add(request);
+        if (request.method == 'DELETE' && !request.url.path.endsWith('like/')) {
+          return http.Response('', 204);
+        }
+        if (request.url.path.endsWith('like/')) {
+          return jsonResponse({'liked': false, 'count': 2});
+        }
+        if (request.url.path.contains('comment')) {
+          return jsonResponse(commentJson, 201);
+        }
+        return jsonResponse(postJson, 201);
+      }),
+    );
+
+    await api.createPost(
+      category: PostCategory.tips,
+      content: 'Bawa tumbler',
+      token: 't',
+    );
+    await api.updateComment(7, content: 'Ubah', token: 't');
+    final like = await api.setLike('p1', liked: false, token: 't');
+    await api.shareNews(url: 'https://example.com/hutan', token: 't');
+    await api.deletePost('p1', token: 't');
+
+    expect(
+      [for (final r in sent) '${r.method} ${r.url.path.split('/v1/').last}'],
+      [
+        'POST community/posts/',
+        'PUT community/comments/7/',
+        'DELETE community/posts/p1/like/',
+        'POST community/news/share/',
+        'DELETE community/posts/p1/',
+      ],
+    );
+    expect(jsonDecode(sent.first.body), {
+      'category': 'tips',
+      'content': 'Bawa tumbler',
+    });
+    expect(like, (isLiked: false, likeCount: 2));
+  });
+
+  test('news without a publish date is accepted', () async {
+    final api = CommunityApi(
+      MockClient(
+        (_) async => jsonResponse({
+          'results': [
+            {
+              'title': 'Judul',
+              'snippet': '',
+              'url': 'https://example.com',
+              'source': '',
+              'published_at': null,
+            },
+          ],
+        }),
+      ),
+    );
+
+    expect((await api.fetchNews()).single.publishedAt, isNull);
+  });
+
+  test('server errors become readable messages', () async {
+    CommunityApi failing(
+      int status,
+      Object body, [
+      Map<String, String> headers = const {},
+    ]) => CommunityApi(
+      MockClient((_) async => jsonResponse(body, status, headers)),
+    );
+
+    await expectLater(
+      failing(400, {
+        'content': ['Bidang ini wajib diisi.'],
+      }).createComment('p1', content: '', token: 't'),
+      apiError('Bidang ini wajib diisi.', 400),
+    );
+    await expectLater(
+      failing(
+        429,
+        {'detail': 'Request was throttled.'},
+        {'retry-after': '8'},
+      ).createComment('p1', content: 'a', token: 't'),
+      apiError('Tunggu 8 detik sebelum mencoba lagi.', 429),
+    );
+    await expectLater(
+      failing(401, {'detail': 'Invalid token.'}).fetchPosts(token: 'lama'),
+      apiError('Sesi berakhir. Silakan masuk lagi.', 401),
+    );
+    await expectLater(
+      failing(404, {'detail': 'Not found.'}).fetchPost('p1'),
+      apiError('Data tidak ditemukan.', 404),
+    );
+    await expectLater(
+      failing(500, {}).fetchPosts(),
+      apiError('Server sedang tidak tersedia. Coba lagi.', 500),
+    );
+    await expectLater(
+      failing(200, {'results': 'bukan daftar'}).fetchPosts(),
+      apiError('Respons server tidak dapat dibaca.'),
+    );
+  });
+}
