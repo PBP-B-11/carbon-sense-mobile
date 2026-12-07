@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'modules/beranda/beranda_page.dart';
 import 'modules/challenges/challenges_page.dart';
 import 'modules/komunitas/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
@@ -24,6 +23,7 @@ class MyApp extends StatelessWidget {
       title: 'Carbon Sense',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: 'Figtree',
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2C7A4B),
           surface: surface,
@@ -34,13 +34,6 @@ class MyApp extends StatelessWidget {
           backgroundColor: cream,
           foregroundColor: forest,
           surfaceTintColor: Colors.transparent,
-        ),
-        navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface,
-          indicatorColor: Color(0xFFD3E86A),
-          labelTextStyle: WidgetStatePropertyAll(
-            TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          ),
         ),
       ),
       home: const _NavigationShell(),
@@ -56,56 +49,33 @@ class _NavigationShell extends StatefulWidget {
 }
 
 class _NavigationShellState extends State<_NavigationShell> {
+  // Urutan tab mengikuti Figma "Mobile App (Flutter)": Tracker, Challenges,
+  // Community, Profil.
   static const _pages = [
-    BerandaPage(),
     TrackerPage(),
-    ProfilPage(),
     ChallengesPage(),
     KomunitasPage(),
+    ProfilPage(),
   ];
 
   static const _destinations = [
-    (Icons.home_outlined, 'Beranda'),
     (Icons.bar_chart, 'Tracker'),
-    (Icons.person_outline, 'Profil'),
     (Icons.emoji_events_outlined, 'Challenges'),
-    (Icons.groups_outlined, 'Komunitas'),
+    (Icons.chat_bubble_outline, 'Community'),
+    (Icons.person_outline, 'Profil'),
   ];
 
   int _selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final isProfile = _pages[_selectedIndex] is ProfilPage;
-
     return Scaffold(
-      appBar: isProfile
-          ? null
-          : AppBar(
-              title: const Row(
-                children: [
-                  Icon(Icons.eco_outlined),
-                  SizedBox(width: 8),
-                  Text('Carbon Sense'),
-                ],
-              ),
-            ),
       body: IndexedStack(index: _selectedIndex, children: _pages),
-      bottomNavigationBar: isProfile
-          ? _profileNavigation()
-          : NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) =>
-                  setState(() => _selectedIndex = index),
-              destinations: [
-                for (final (icon, label) in _destinations)
-                  NavigationDestination(icon: Icon(icon), label: label),
-              ],
-            ),
+      bottomNavigationBar: _bottomNavigation(),
     );
   }
 
-  Widget _profileNavigation() => SafeArea(
+  Widget _bottomNavigation() => SafeArea(
     top: false,
     minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
     child: Align(

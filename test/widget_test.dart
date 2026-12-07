@@ -5,14 +5,15 @@ void main() {
   testWidgets('Bottom navigation opens each module', (tester) async {
     await tester.pumpWidget(const MyApp());
 
-    expect(find.text('Jejak karbonmu'), findsOneWidget);
+    // Urutan tab mengikuti Figma: Tracker, Challenges, Community, Profil.
+    expect(find.text('Carbon Tracker'), findsOneWidget);
+    expect(find.text('Beranda'), findsNothing);
 
     const destinations = [
-      ('Tracker', 'Carbon Tracker'),
+      ('Challenges', 'Tantangan hijau'),
+      ('Community', 'Green Community'),
       ('Profil', 'Profil dan'),
-      ('Challenges', 'Eco-Challenges'),
-      ('Komunitas', 'Green Community'),
-      ('Beranda', 'Jejak karbonmu'),
+      ('Tracker', 'Carbon Tracker'),
     ];
     for (final (tab, title) in destinations) {
       await tester.tap(find.text(tab));
