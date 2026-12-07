@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/api_client.dart';
+import 'tracker_api.dart';
 import 'tracker_models.dart';
 import 'tracker_style.dart';
 import 'tracker_widgets.dart';
@@ -10,6 +14,7 @@ const _danger = Color(0xFFA9231D);
 /// Membuka sheet "Catat aktivitas".
 Future<void> showActivitySheet(
   BuildContext context, {
+  required TrackerApi api,
   ActivityType initialType = ActivityType.carTravel,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -20,7 +25,7 @@ Future<void> showActivitySheet(
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
   ),
-  builder: (_) => ActivitySheet(initialType: initialType),
+  builder: (_) => ActivitySheet(api: api, initialType: initialType),
 );
 
 /// Ubah teks seperti "12,5" atau "12.5" menjadi angka, atau `null` jika salah.
@@ -52,8 +57,13 @@ const _typesByCategory = {
 };
 
 class ActivitySheet extends StatefulWidget {
-  const ActivitySheet({super.key, this.initialType = ActivityType.carTravel});
+  const ActivitySheet({
+    super.key,
+    required this.api,
+    this.initialType = ActivityType.carTravel,
+  });
 
+  final TrackerApi api;
   final ActivityType initialType;
 
   @override
@@ -67,8 +77,17 @@ class _ActivitySheetState extends State<ActivitySheet> {
   late ActivityType _type = widget.initialType;
   DateTime _date = DateUtils.dateOnly(DateTime.now());
 
+  // Perkiraan emisi diminta setelah pengguna berhenti mengetik sebentar.
+  static const _estimateDelay = Duration(milliseconds: 500);
+  Timer? _estimateTimer;
+  int _estimateId = 0;
+  double? _estimate;
+  bool _estimating = false;
+  String? _estimateError;
+
   @override
   void dispose() {
+    _estimateTimer?.cancel();
     _quantity.dispose();
     _note.dispose();
     super.dispose();
@@ -81,6 +100,62 @@ class _ActivitySheetState extends State<ActivitySheet> {
       // Satuan berubah, jadi angka lama tidak lagi berarti.
       _quantity.clear();
     });
+    _scheduleEstimate();
+  }
+
+  void _selectType(ActivityType type) {
+    setState(() => _type = type);
+    _scheduleEstimate();
+  }
+
+  void _scheduleEstimate() {
+    _estimateTimer?.cancel();
+    final id = ++_estimateId;
+    final text = _quantity.text;
+    final quantity = validateQuantity(text) == null
+        ? parseQuantity(text)
+        : null;
+    if (quantity == null) {
+      setState(() {
+        _estimate = null;
+        _estimating = false;
+        _estimateError = null;
+      });
+      return;
+    }
+    setState(() {
+      _estimating = true;
+      _estimateError = null;
+    });
+    _estimateTimer = Timer(
+      _estimateDelay,
+      () => _fetchEstimate(id, _type, quantity),
+    );
+  }
+
+  Future<void> _fetchEstimate(
+    int id,
+    ActivityType type,
+    double quantity,
+  ) async {
+    try {
+      final kg = await widget.api.estimate(
+        ActivityInput(type: type, quantity: quantity, date: _date),
+      );
+      // Abaikan jawaban lama bila isian sudah berubah lagi.
+      if (!mounted || id != _estimateId) return;
+      setState(() {
+        _estimate = kg;
+        _estimating = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted || id != _estimateId) return;
+      setState(() {
+        _estimate = null;
+        _estimating = false;
+        _estimateError = error.message;
+      });
+    }
   }
 
   Future<void> _pickDate() async {
@@ -171,7 +246,7 @@ class _ActivitySheetState extends State<ActivitySheet> {
                           label: option.label,
                           icon: option.icon,
                           selected: option == _type,
-                          onTap: () => setState(() => _type = option),
+                          onTap: () => _selectType(option),
                         ),
                     ],
                   ),
@@ -185,8 +260,8 @@ class _ActivitySheetState extends State<ActivitySheet> {
                         controller: _quantity,
                         copy: field,
                         unit: _type.unit,
-                        // Chip berat daging ikut menyala saat angkanya cocok.
-                        onChanged: (_) => setState(() {}),
+                        // Chip berat daging dan perkiraan ikut diperbarui.
+                        onChanged: (_) => _scheduleEstimate(),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -215,8 +290,10 @@ class _ActivitySheetState extends State<ActivitySheet> {
                         TrackerChip(
                           label: '$grams g',
                           selected: parseQuantity(_quantity.text) == grams,
-                          onTap: () =>
-                              setState(() => _quantity.text = '$grams'),
+                          onTap: () {
+                            _quantity.text = '$grams';
+                            _scheduleEstimate();
+                          },
                         ),
                     ],
                   ),
@@ -232,7 +309,13 @@ class _ActivitySheetState extends State<ActivitySheet> {
                     hint: 'Contoh: perjalanan ke kampus',
                   ).copyWith(counterText: ''),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
+                _EstimateBox(
+                  estimate: _estimate,
+                  estimating: _estimating,
+                  error: _estimateError,
+                ),
+                const SizedBox(height: 18),
                 const TrackerPrimaryButton(
                   label: 'Simpan aktivitas',
                   expand: true,
@@ -418,4 +501,89 @@ class _DateField extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Kotak "Perkiraan emisi" yang diperbarui saat isian berubah.
+class _EstimateBox extends StatelessWidget {
+  const _EstimateBox({
+    required this.estimate,
+    required this.estimating,
+    required this.error,
+  });
+
+  final double? estimate;
+  final bool estimating;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final estimate = this.estimate;
+    final error = this.error;
+    final Widget content;
+    if (estimating) {
+      content = const Row(
+        children: [
+          SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: trackerGreen,
+            ),
+          ),
+          SizedBox(width: 8),
+          Text('Menghitung…', style: TextStyle(fontSize: 14)),
+        ],
+      );
+    } else if (error != null) {
+      content = Text(
+        error,
+        style: const TextStyle(fontSize: 13, height: 1.4, color: _danger),
+      );
+    } else if (estimate != null) {
+      content = Text(
+        '${formatKg(estimate)} kg CO₂e',
+        style: trackerHeading(20),
+      );
+    } else {
+      content = const Text(
+        'Isi jumlah untuk melihat perkiraan.',
+        style: TextStyle(fontSize: 13, color: trackerMuted),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
+        decoration: BoxDecoration(
+          color: error == null
+              ? const Color(0xFFDCEBD6)
+              : const Color(0xFFF8E1DD),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Perkiraan emisi',
+                    style: TextStyle(fontSize: 11, color: trackerMuted),
+                  ),
+                  const SizedBox(height: 4),
+                  content,
+                ],
+              ),
+            ),
+            if (estimate != null && !estimating) ...[
+              const SizedBox(width: 8),
+              EmissionBadge(EmissionLevel.of(estimate)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

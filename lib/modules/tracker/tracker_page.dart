@@ -93,7 +93,7 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Future<void> _openSheet([
     ActivityType initialType = ActivityType.carTravel,
-  ]) => showActivitySheet(context, initialType: initialType);
+  ]) => showActivitySheet(context, api: _api, initialType: initialType);
 
   Future<void> _signIn() async {
     final token = await Navigator.of(context).push(

@@ -1,7 +1,26 @@
+import 'dart:convert';
+
+import 'package:carbon_sense_mobile/core/api_client.dart';
+import 'package:carbon_sense_mobile/modules/tracker/tracker_api.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_form.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+late List<http.Request> requests;
+late http.Response Function(http.Request) reply;
+
+http.Response jsonResponse(Object data, [int status = 200]) => http.Response(
+  jsonEncode(data),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+http.Response estimateOf(double kg) => jsonResponse({
+  'estimate': {'co2e': kg, 'co2e_unit': 'kg'},
+});
 
 Future<void> openSheet(
   WidgetTester tester, {
@@ -14,8 +33,18 @@ Future<void> openSheet(
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () =>
-                showActivitySheet(context, initialType: initialType),
+            onPressed: () => showActivitySheet(
+              context,
+              initialType: initialType,
+              api: TrackerApi(
+                ApiClient(
+                  MockClient((request) async {
+                    requests.add(request);
+                    return reply(request);
+                  }),
+                ),
+              ),
+            ),
             child: const Text('buka'),
           ),
         ),
@@ -29,6 +58,11 @@ Future<void> openSheet(
 Finder quantityField() => find.byType(TextFormField).first;
 
 void main() {
+  setUp(() {
+    requests = [];
+    reply = (_) => estimateOf(3.2);
+  });
+
   test('quantities accept commas and follow the server limits', () {
     expect(parseQuantity('12,5'), 12.5);
     expect(parseQuantity('12.5'), 12.5);
@@ -107,5 +141,68 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Catat aktivitas'), findsNothing);
+  });
+
+  testWidgets('the estimate appears after typing stops', (tester) async {
+    await openSheet(tester);
+    expect(find.text('Isi jumlah untuk melihat perkiraan.'), findsOneWidget);
+
+    await tester.enterText(quantityField(), '1');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(quantityField(), '15');
+    await tester.pump();
+    expect(find.text('Menghitung…'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(requests, hasLength(1));
+    expect(requests.single.url.path, '/api/v1/tracker/estimate/');
+    expect(jsonDecode(requests.single.body), containsPair('quantity', '15.00'));
+    expect(find.text('3,2 kg CO₂e'), findsOneWidget);
+    expect(find.text('Tinggi'), findsOneWidget);
+  });
+
+  testWidgets('changing the type asks for a new estimate', (tester) async {
+    await openSheet(tester, initialType: ActivityType.chicken);
+    reply = (request) => estimateOf(
+      jsonDecode(request.body)['activity_type'] == 'beef' ? 6.8 : 0.9,
+    );
+
+    await tester.tap(find.text('150 g'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('0,9 kg CO₂e'), findsOneWidget);
+    expect(find.text('Rendah'), findsOneWidget);
+
+    await tester.tap(find.text('Daging sapi'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('6,8 kg CO₂e'), findsOneWidget);
+    expect(find.text('Sangat tinggi'), findsOneWidget);
+  });
+
+  testWidgets('a server error is shown in the estimate box', (tester) async {
+    reply = (_) => jsonResponse({
+      '__all__': ['Gagal menghitung emisi. Coba lagi.'],
+    }, 400);
+    await openSheet(tester);
+
+    await tester.enterText(quantityField(), '15');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gagal menghitung emisi. Coba lagi.'), findsOneWidget);
+  });
+
+  testWidgets('invalid amounts never call the server', (tester) async {
+    await openSheet(tester);
+
+    await tester.enterText(quantityField(), '0');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(requests, isEmpty);
+    expect(find.text('Isi jumlah untuk melihat perkiraan.'), findsOneWidget);
   });
 }
