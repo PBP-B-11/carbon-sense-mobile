@@ -597,7 +597,7 @@ void main() {
         }
 
         await attach();
-        await tester.tap(find.text('Lepas berita'));
+        await tester.tap(find.text('Batalkan Berita'));
         await tester.pumpAndSettle();
         expect(find.byType(NewsPreview), findsNothing);
 
@@ -705,6 +705,34 @@ void main() {
         expect(sent, ['PUT {"category":"tips","content":"Sudah diubah"}']);
         expect(find.text('Sudah diubah'), findsOneWidget);
         expect(find.text('Postingan 1'), findsNothing);
+      });
+
+      testWidgets('only an edited post is marked as edited', (tester) async {
+        await pumpOwn(
+          tester,
+          own: postJson,
+          write: (_) => jsonResponse({
+            ...postJson,
+            'content': 'Caption baru',
+            'updated_at': '2026-10-30T09:00:00Z',
+          }),
+        );
+        expect(find.textContaining('edited'), findsNothing);
+
+        // Menyimpan tanpa perubahan tidak mengirim apa pun.
+        await choose(tester, 'Edit postingan');
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+        expect(sent, isEmpty);
+        expect(find.textContaining('edited'), findsNothing);
+
+        await choose(tester, 'Edit postingan');
+        await tester.enterText(find.byType(TextField), 'Caption baru');
+        await tester.pump();
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('· edited'), findsOneWidget);
       });
 
       testWidgets('a news post can be saved without caption', (tester) async {
@@ -833,6 +861,7 @@ void main() {
             ...comment(1),
             'author': 'sari',
             'content': 'Sudah diubah',
+            'edited_at': '2026-10-30T09:00:00Z',
           });
         });
         // Hanya komentar sendiri yang punya menu.
@@ -845,6 +874,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Komentar 1'), findsOneWidget);
 
+        expect(find.textContaining('edited'), findsNothing);
         await tester.enterText(find.byType(TextField), 'Sudah diubah');
         await tester.pump();
         await tester.tap(find.byTooltip('Simpan komentar'));
@@ -854,6 +884,7 @@ void main() {
           find.widgetWithText(CommentTile, 'Sudah diubah'),
           findsOneWidget,
         );
+        expect(find.textContaining('· edited'), findsOneWidget);
         expect(find.text('Mengedit komentar'), findsNothing);
         expect(find.widgetWithText(TextField, 'Draf baru'), findsOneWidget);
       });

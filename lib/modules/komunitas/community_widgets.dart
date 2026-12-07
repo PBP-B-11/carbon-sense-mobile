@@ -310,7 +310,8 @@ class PostCard extends StatelessWidget {
                 style: communityText(15, weight: FontWeight.w700),
               ),
               Text(
-                '${post.category.label} · ${timeAgo(post.createdAt)}',
+                '${post.category.label} · ${timeAgo(post.createdAt)}'
+                '${post.isEdited ? ' · edited' : ''}',
                 style: communityText(12, color: csMuted),
               ),
             ],
@@ -419,7 +420,8 @@ class CommentTile extends StatelessWidget {
                       style: communityText(13, weight: FontWeight.w700),
                     ),
                     Text(
-                      timeAgo(comment.createdAt),
+                      '${timeAgo(comment.createdAt)}'
+                      '${comment.isEdited ? ' · edited' : ''}',
                       style: communityText(12, color: csMuted),
                     ),
                   ],

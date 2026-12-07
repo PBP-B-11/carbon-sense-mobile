@@ -58,6 +58,10 @@ class CommunityPost {
 
   bool get hasNews => newsTitle.isNotEmpty;
 
+  /// Saat dibuat pun kedua waktunya berselisih sepersekian detik.
+  bool get isEdited =>
+      updatedAt.difference(createdAt) > const Duration(seconds: 1);
+
   CommunityPost copyWith({bool? isLiked, int? likeCount, int? commentCount}) =>
       CommunityPost(
         id: id,
@@ -83,6 +87,7 @@ class CommunityComment {
     required this.author,
     required this.content,
     required this.createdAt,
+    this.editedAt,
   });
 
   factory CommunityComment.fromJson(Map<String, dynamic> json) =>
@@ -92,6 +97,7 @@ class CommunityComment {
         author: json['author'] as String,
         content: json['content'] as String,
         createdAt: DateTime.parse(json['created_at'] as String),
+        editedAt: DateTime.tryParse(json['edited_at'] as String? ?? ''),
       );
 
   final int id;
@@ -99,6 +105,11 @@ class CommunityComment {
   final String author;
   final String content;
   final DateTime createdAt;
+
+  /// `null` jika belum pernah diedit, atau server belum mengirim `edited_at`.
+  final DateTime? editedAt;
+
+  bool get isEdited => editedAt != null;
 }
 
 class NewsArticle {

@@ -78,6 +78,11 @@ class _PostFormPageState extends State<PostFormPage> {
       setState(() => _error = 'Silakan masuk di tab Profil terlebih dahulu.');
       return;
     }
+    // Server memperbarui waktu edit walau isinya sama, jadi jangan kirim.
+    if (_editing && !_dirty) {
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _sending = true;
       _error = null;
@@ -307,7 +312,7 @@ class _PostFormPageState extends State<PostFormPage> {
         child: TextButton(
           onPressed: _sending ? null : () => setState(() => _article = null),
           style: TextButton.styleFrom(foregroundColor: csDanger),
-          child: const Text('Lepas berita'),
+          child: const Text('Batalkan Berita'),
         ),
       ),
     ];
