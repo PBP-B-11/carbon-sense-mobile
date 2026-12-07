@@ -89,7 +89,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
           progress = await _api.fetchProgress(token);
         } on ChallengesApiException catch (error) {
           if (error.statusCode == 401) {
-            AuthSession.token.value = null;
+            await AuthSession.set(null);
           } else {
             rethrow;
           }
@@ -124,7 +124,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       await action(token);
       await _loadAll();
     } on ChallengesApiException catch (error) {
-      if (error.statusCode == 401) AuthSession.token.value = null;
+      if (error.statusCode == 401) await AuthSession.set(null);
       _notify(error.message);
     } finally {
       if (mounted) setState(() => _busy = false);

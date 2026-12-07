@@ -6,9 +6,12 @@ import 'modules/challenges/challenges_page.dart';
 import 'modules/komunitas/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
 import 'modules/profil/profile_dashboard.dart';
+import 'modules/shared/auth_session.dart';
 import 'modules/tracker/tracker_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthSession.restore();
   runApp(const MyApp());
 }
 
@@ -61,10 +64,18 @@ class _NavigationShell extends StatefulWidget {
 }
 
 class _NavigationShellState extends State<_NavigationShell> {
-  late final _pages = [
+  late final List<Widget> _pages = [
     BerandaPage(client: widget.client),
-    const TrackerPage(),
-    ProfilPage(client: widget.client),
+    TrackerPage(
+      client: widget.client,
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
+    ),
+    ProfilPage(
+      client: widget.client,
+      onHome: () => setState(() => _selectedIndex = 0),
+    ),
     ChallengesPage(client: widget.client),
     const KomunitasPage(),
   ];
@@ -81,10 +92,12 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isProfile = _pages[_selectedIndex] is ProfilPage;
+    // Profil dan Tracker memakai header dan navigasi pil dari design system.
+    final page = _pages[_selectedIndex];
+    final usesPillNavigation = page is ProfilPage || page is TrackerPage;
 
     return Scaffold(
-      appBar: isProfile
+      appBar: usesPillNavigation
           ? null
           : AppBar(
               title: const Row(
@@ -96,7 +109,7 @@ class _NavigationShellState extends State<_NavigationShell> {
               ),
             ),
       body: IndexedStack(index: _selectedIndex, children: _pages),
-      bottomNavigationBar: isProfile
+      bottomNavigationBar: usesPillNavigation
           ? _profileNavigation()
           : NavigationBar(
               selectedIndex: _selectedIndex,
@@ -112,11 +125,11 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   Widget _profileNavigation() => SafeArea(
     top: false,
-    minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+    minimum: const EdgeInsets.fromLTRB(18, 6, 18, 18),
     child: Align(
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: profileWidth - 32),
+        constraints: const BoxConstraints(maxWidth: profileWidth - 36),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: profilePaper,
@@ -130,7 +143,7 @@ class _NavigationShellState extends State<_NavigationShell> {
             padding: const EdgeInsets.all(6),
             child: Row(
               children: [
-                for (final (index, (icon, label)) in _destinations.indexed)
+                for (final index in const [1, 3, 4, 2])
                   Expanded(
                     child: Semantics(
                       selected: index == _selectedIndex,
@@ -151,7 +164,9 @@ class _NavigationShellState extends State<_NavigationShell> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  icon,
+                                  index == 4
+                                      ? Icons.chat_bubble_outline
+                                      : _destinations[index].$1,
                                   size: 19,
                                   color: index == _selectedIndex
                                       ? profilePaper
@@ -159,7 +174,9 @@ class _NavigationShellState extends State<_NavigationShell> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  label,
+                                  index == 4
+                                      ? 'Community'
+                                      : _destinations[index].$2,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontFamily: 'Figtree',

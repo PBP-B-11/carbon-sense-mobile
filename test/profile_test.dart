@@ -1,12 +1,25 @@
 import 'dart:convert';
 
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/profil/profil_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  setUp(() {
+    AuthSession.token.value = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (_) async => null);
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, null);
+  });
+
   testWidgets('Profile dashboard loads and updates the signed-in account', (
     tester,
   ) async {
@@ -53,10 +66,14 @@ void main() {
         return json({'token': 'token-tes'});
       }
       if (path == '/api/v1/profile/cities/') {
-        expect(request.url.queryParameters, {'q': 'bogor'});
+        final query = request.url.queryParameters['q'];
+        expect(query, anyOf('bogor', 'jakarta'));
         return json({
           'results': [
-            {'label': 'Bogor, Jawa Barat', 'token': 'token-kota'},
+            if (query == 'bogor')
+              {'label': 'Bogor, Jawa Barat', 'token': 'token-bogor'}
+            else
+              {'label': 'Jakarta, DKI Jakarta', 'token': 'token-jakarta'},
           ],
         });
       }
@@ -80,9 +97,11 @@ void main() {
           profile['bio'] = update['bio'] as String;
           return json(profile);
         case ('PUT', '/api/v1/profile/city/'):
-          expect(jsonDecode(request.body), {'city': 'token-kota'});
-          profile['city_name'] = 'Bogor';
-          return json({'city_name': 'Bogor'});
+          final token = jsonDecode(request.body)['city'];
+          expect(token, anyOf('token-bogor', 'token-jakarta'));
+          final city = token == 'token-bogor' ? 'Bogor' : 'Jakarta';
+          profile['city_name'] = city;
+          return json({'city_name': city});
         case ('DELETE', '/api/v1/profile/'):
           expect(jsonDecode(request.body), {
             'password': 'kata-sandi-tes',
@@ -130,6 +149,15 @@ void main() {
     );
     expect(find.text('Cuaca dan udara di Depok'), findsOneWidget);
     expect(find.text('Kualitas udara sedang'), findsOneWidget);
+    expect(find.text('31°C'), findsOneWidget);
+    expect(find.text('128'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
+    expect(
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, 'Notifikasi'))
+          .enabled,
+      isFalse,
+    );
 
     Future<void> show(Finder finder) async {
       await tester.scrollUntilVisible(
@@ -140,39 +168,71 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final city = find.widgetWithText(OutlinedButton, 'Depok');
+    final city = find.widgetWithText(ListTile, 'Kota domisili');
     await show(city);
     await tester.tap(city);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Cari nama kota'),
+      find.widgetWithText(TextField, 'Cari kota'),
       'bogor',
     );
-    await tester.tap(find.byTooltip('Cari'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bogor, Jawa Barat'));
     await tester.pumpAndSettle();
+    expect(profile['city_name'], 'Bogor');
+    expect(find.text('Cuaca dan udara di Bogor'), findsOneWidget);
+
+    final edit = find.widgetWithText(ListTile, 'Ubah profil');
+    await show(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Ubah profil'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    final editCity = find.widgetWithText(OutlinedButton, 'Bogor');
+    await tester.ensureVisible(editCity);
+    await tester.tap(editCity);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Cari kota'),
+      'jakarta',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jakarta, DKI Jakarta'));
+    await tester.pumpAndSettle();
+    expect(profile['city_name'], 'Bogor');
 
     final bio = find.widgetWithText(TextFormField, 'Pengguna KRL setia.');
+    await tester.ensureVisible(bio);
     await tester.enterText(bio, 'Naik kereta setiap hari.');
     final save = find.widgetWithText(FilledButton, 'Simpan perubahan');
-    await show(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
 
     expect(find.text('Perubahan disimpan.'), findsOneWidget);
-    expect(profile['city_name'], 'Bogor');
+    expect(find.text('Naik kereta setiap hari.'), findsOneWidget);
+    expect(find.text('Cuaca dan udara di Jakarta'), findsOneWidget);
 
-    final delete = find.widgetWithText(OutlinedButton, 'Hapus akun');
+    final delete = find.widgetWithText(ListTile, 'Hapus akun');
     await show(delete);
     await tester.tap(delete);
     await tester.pumpAndSettle();
+    expect(find.text('Hapus akun ini?'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(deleteRequests, 0);
 
     await tester.tap(delete);
     await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(OutlinedButton, 'Hapus akun');
+    expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'hapus');
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'HAPUS');
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(deleteRequests, 0);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Kata sandi saat ini'),
       'kata-sandi-tes',
@@ -181,7 +241,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(deleteRequests, 1);
     expect(find.text('Akun dihapus.'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(delete).onPressed, isNull);
+    expect(delete, findsNothing);
+    expect(find.text('Profil kamu'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -290,10 +351,10 @@ void main() {
     await enter('Kata sandi', 'KataSandiTes123!');
     await tap(find.widgetWithText(OutlinedButton, 'Pilih kota'));
     await tester.enterText(
-      find.widgetWithText(TextField, 'Cari nama kota'),
+      find.widgetWithText(TextField, 'Cari kota'),
       'bogor',
     );
-    await tap(find.byTooltip('Cari'));
+    await tester.pumpAndSettle();
     await tap(find.text('Bogor, Jawa Barat'));
     await enter('Ulangi kata sandi', 'KataSandiTes123!');
     await tap(register);

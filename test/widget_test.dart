@@ -1,12 +1,25 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/main.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  setUp(() {
+    AuthSession.token.value = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (_) async => null);
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, null);
+  });
+
   testWidgets('Guests can browse and sign in from Profile', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -38,6 +51,34 @@ void main() {
           accountRequests++;
           expect(authorization, 'Token token-rani');
           return http.Response(jsonEncode({'username': 'rani'}), 200);
+        case ('GET', '/api/v1/tracker/dashboard/'):
+          expect(authorization, 'Token token-rani');
+          return http.Response(
+            jsonEncode({
+              'total_emissions': 0,
+              'today_emissions': 0,
+              'week_emissions': 0,
+              'average_daily_emissions': 0,
+              'period': 'month',
+              'period_label': 'Bulan ini',
+              'period_emissions': 0,
+              'category_breakdown': [],
+              'top_category': null,
+              'daily_chart': [],
+            }),
+            200,
+          );
+        case ('GET', '/api/v1/tracker/activities/'):
+          expect(authorization, 'Token token-rani');
+          return http.Response(
+            jsonEncode({
+              'count': 0,
+              'next': null,
+              'previous': null,
+              'results': [],
+            }),
+            200,
+          );
         case ('POST', '/api/v1/auth/logout/'):
           accountRequests++;
           expect(authorization, 'Token token-rani');
@@ -53,7 +94,7 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
 
     const destinations = [
-      ('Tracker', 'Carbon Tracker'),
+      ('Tracker', 'Dashboard emisi'),
       ('Challenges', 'Eco-Challenges'),
       ('Komunitas', 'Green Community'),
       ('Beranda', 'Jejak karbonmu'),
@@ -66,6 +107,8 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
+    expect(find.text('Community'), findsOneWidget);
+    expect(find.byTooltip('Beranda'), findsOneWidget);
     expect(
       find.text('Masuk untuk melihat profil dan aktivitasmu.'),
       findsOneWidget,
@@ -136,14 +179,16 @@ void main() {
     expect(find.text('@rani'), findsOneWidget);
     expect(homeAuthorizations, [null, 'Token token-rani']);
     expect(progressRequests, 1);
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsOneWidget);
-    await tester.tap(find.text('Keluar'));
+    final logout = find.widgetWithText(ListTile, 'Keluar');
+    await tester.ensureVisible(logout);
+    await tester.tap(logout);
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsNothing);
     expect(find.text('Profil kamu'), findsOneWidget);
@@ -151,7 +196,7 @@ void main() {
     expect(find.text('Mulai gratis'), findsNothing);
     expect(homeAuthorizations, [null, 'Token token-rani', null]);
     expect(progressRequests, 1);
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('Jejak karbonmu'), findsOneWidget);
     expect(tester.takeException(), isNull);
