@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../core/api_client.dart';
-import '../../core/session.dart';
+import '../shared/auth_session.dart';
 import 'tracker_api.dart';
 import 'tracker_form.dart';
 import 'tracker_models.dart';
@@ -52,21 +52,23 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
   @override
   void initState() {
     super.initState();
-    AppSession.token.addListener(_onSessionChanged);
+    AuthSession.token.addListener(_onSessionChanged);
     _scroll.addListener(_onScroll);
     _loadMore();
   }
 
   @override
   void dispose() {
-    AppSession.token.removeListener(_onSessionChanged);
+    AuthSession.token.removeListener(_onSessionChanged);
     _scroll.dispose();
     super.dispose();
   }
 
   // Sesi berakhir (misalnya token ditolak): kembali ke dashboard.
   void _onSessionChanged() {
-    if (!AppSession.isSignedIn && mounted) Navigator.of(context).pop(_changed);
+    if (AuthSession.token.value == null && mounted) {
+      Navigator.of(context).pop(_changed);
+    }
   }
 
   // Kirim penghapusan yang tertunda dulu agar dashboard memuat data terbaru.

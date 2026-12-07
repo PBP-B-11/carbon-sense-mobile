@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/core/api_client.dart';
-import 'package:carbon_sense_mobile/core/session.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -13,7 +14,14 @@ http.Response jsonResponse(Object data, [int status = 200]) => http.Response(
 );
 
 void main() {
-  setUp(() => AppSession.token.value = null);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Penyimpanan aman tidak tersedia di tes; anggap selalu berhasil.
+  const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  setUp(() {
+    AuthSession.token.value = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (_) async => null);
+  });
 
   test('sends the shared token and JSON body', () async {
     late http.Request sent;
@@ -23,7 +31,7 @@ void main() {
         return jsonResponse({'ok': true}, 201);
       }),
     );
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
 
     final data = await api.request(
       'POST',
@@ -59,13 +67,13 @@ void main() {
         (_) async => jsonResponse({'detail': 'Token tidak valid.'}, 401),
       ),
     );
-    AppSession.token.value = 'expired';
+    AuthSession.token.value = 'expired';
 
     await expectLater(
       api.request('GET', 'tracker/dashboard/'),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
-    expect(AppSession.token.value, isNull);
+    expect(AuthSession.token.value, isNull);
   });
 
   test('validation errors keep per-field messages', () async {
@@ -94,7 +102,7 @@ void main() {
 
   test('204 responses return an empty map', () async {
     final api = ApiClient(MockClient((_) async => http.Response('', 204)));
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
 
     expect(await api.request('DELETE', 'tracker/activities/1/'), isEmpty);
   });

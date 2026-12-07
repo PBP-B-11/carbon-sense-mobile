@@ -3,11 +3,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'session.dart';
+import '../modules/shared/auth_session.dart';
 
 /// Klien HTTP bersama untuk web service Django REST Framework.
 ///
-/// Token dari [AppSession] dikirim otomatis. Jika server menolak token
+/// Token dari [AuthSession] dikirim otomatis. Jika server menolak token
 /// dengan `401`, sesi dihapus agar semua modul kembali ke kondisi belum masuk.
 class ApiClient {
   ApiClient(this.client);
@@ -28,7 +28,7 @@ class ApiClient {
     Map<String, Object?>? body,
     Map<String, String>? query,
   }) async {
-    final token = AppSession.token.value;
+    final token = AuthSession.token.value;
     final uri = baseUrl.resolve(path).replace(queryParameters: query);
     final request = http.Request(method, uri)
       ..followRedirects = false
@@ -46,8 +46,8 @@ class ApiClient {
           .timeout(const Duration(seconds: 20));
       if (response.statusCode == 204) return {};
       if (response.statusCode == 401) {
-        if (token != null && AppSession.token.value == token) {
-          AppSession.token.value = null;
+        if (token != null && AuthSession.token.value == token) {
+          await AuthSession.set(null);
         }
         throw const ApiException('Sesi berakhir. Silakan masuk lagi.', 401);
       }

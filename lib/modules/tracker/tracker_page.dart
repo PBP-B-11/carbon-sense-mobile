@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/api_client.dart';
-import '../../core/session.dart';
-import '../profil/profile_api.dart';
-import '../profil/profile_auth_page.dart';
+import '../shared/auth_session.dart';
 import 'tracker_api.dart';
 import 'tracker_dashboard.dart';
 import 'tracker_form.dart';
@@ -16,9 +14,12 @@ import 'tracker_style.dart';
 import 'tracker_widgets.dart';
 
 class TrackerPage extends StatefulWidget {
-  const TrackerPage({super.key, this.client});
+  const TrackerPage({super.key, this.client, this.onSignIn});
 
   final http.Client? client;
+
+  /// Membuka tab Profil untuk masuk, sama seperti modul lain.
+  final VoidCallback? onSignIn;
 
   @override
   State<TrackerPage> createState() => _TrackerPageState();
@@ -40,20 +41,22 @@ class _TrackerPageState extends State<TrackerPage> {
   @override
   void initState() {
     super.initState();
-    AppSession.token.addListener(_onSessionChanged);
-    if (AppSession.isSignedIn) _load();
+    AuthSession.token.addListener(_onSessionChanged);
+    if (_signedIn) _load();
   }
 
   @override
   void dispose() {
-    AppSession.token.removeListener(_onSessionChanged);
+    AuthSession.token.removeListener(_onSessionChanged);
     if (widget.client == null) _client.close();
     super.dispose();
   }
 
+  bool get _signedIn => AuthSession.token.value != null;
+
   void _onSessionChanged() {
     if (!mounted) return;
-    if (AppSession.isSignedIn) {
+    if (_signedIn) {
       _load();
     } else {
       setState(() {
@@ -146,18 +149,9 @@ class _TrackerPageState extends State<TrackerPage> {
       ..showSnackBar(snackBar);
   }
 
-  Future<void> _signIn() async {
-    final token = await Navigator.of(context).push(
-      MaterialPageRoute<String>(
-        builder: (_) => ProfileAuthPage(api: ProfileApi(_client)),
-      ),
-    );
-    if (token != null) AppSession.token.value = token;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final signedIn = AppSession.isSignedIn;
+    final signedIn = _signedIn;
 
     return SafeArea(
       bottom: false,
@@ -218,7 +212,7 @@ class _TrackerPageState extends State<TrackerPage> {
   );
 
   List<Widget> _body(bool signedIn) {
-    if (!signedIn) return [_SignedOutCard(onSignIn: _signIn)];
+    if (!signedIn) return [_SignedOutCard(onSignIn: widget.onSignIn)];
 
     final dashboard = _dashboard;
     if (dashboard == null) {
@@ -302,7 +296,7 @@ class _TrackerPageState extends State<TrackerPage> {
 class _SignedOutCard extends StatelessWidget {
   const _SignedOutCard({required this.onSignIn});
 
-  final VoidCallback onSignIn;
+  final VoidCallback? onSignIn;
 
   @override
   Widget build(BuildContext context) => TrackerCard(
@@ -329,8 +323,8 @@ class _SignedOutCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Catat perjalanan, pemakaian listrik, atau makananmu untuk melihat '
-          'jejak karbonmu.',
+          'Masuk melalui tab Profil untuk mencatat perjalanan, pemakaian '
+          'listrik, atau makananmu dan melihat jejak karbonmu.',
           textAlign: TextAlign.center,
           style: TextStyle(color: trackerMuted, height: 1.5),
         ),

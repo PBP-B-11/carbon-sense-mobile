@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/core/api_client.dart';
-import 'package:carbon_sense_mobile/core/session.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_api.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_history.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
@@ -58,7 +58,7 @@ void main() {
   bool? result;
 
   setUp(() {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     requests = [];
     result = null;
     reply = (request) => request.url.queryParameters['page'] == '2'
@@ -66,7 +66,7 @@ void main() {
         : jsonResponse(page1);
   });
 
-  tearDown(() => AppSession.token.value = null);
+  tearDown(() => AuthSession.token.value = null);
 
   Future<void> openHistory(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -215,7 +215,7 @@ void main() {
   testWidgets('an expired session closes the history', (tester) async {
     await openHistory(tester);
 
-    AppSession.token.value = null;
+    AuthSession.token.value = null;
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat aktivitas'), findsNothing);

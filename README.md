@@ -258,11 +258,14 @@ flutter run
 
 ### CI/CD Android
 
-GitHub Actions menjalankan analisis dan tes pada pull request yang menargetkan `main` atau `develop` dan setiap push ke kedua branch itu. Job Bitrise dinonaktifkan sementara. Setelah diaktifkan, GitHub Actions mengantrekan workflow `android_debug` untuk setiap push yang lulus pemeriksaan. Unduh `app-debug.apk` dari tab **Artifacts** pada build Bitrise yang berhasil.
+GitHub Actions menjalankan analisis dan tes pada pull request ke `main` atau `develop` serta push ke kedua branch itu. Khusus push ke `main` yang lulus pemeriksaan, GitHub Actions mengantrekan workflow `android_debug` di Bitrise untuk commit yang sama.
 
-1. Hubungkan repo ini ke proyek Bitrise. Setelah `bitrise.yml` ada di branch default proyek, pilih **Workflows → Change storage**, gunakan penyimpanan di repo, lalu pilih **Validate and save**. Pastikan `bitrise.yml` juga tersedia di branch lain yang akan dibangun. Gunakan GitHub Actions sebagai pemicu otomatis agar tiap push hanya mengantrekan satu build. [Panduan penyimpanan konfigurasi Bitrise](https://docs.bitrise.io/en/bitrise-ci/configure-builds/configuration-yaml/storing-an-apps-configuration-yaml)
-2. Di GitHub, buka **Settings → Secrets and variables → Actions**. Tambahkan variable `BITRISE_APP_SLUG` dari URL proyek Bitrise dan secret `BITRISE_API_TOKEN` yang punya akses untuk memicu build proyek itu. [Panduan autentikasi API Bitrise](https://docs.bitrise.io/en/bitrise-ci/api/authenticating-with-the-bitrise-api)
-3. Setelah konfigurasi selesai, aktifkan job `deploy` di `.github/workflows/mobile.yml` dengan kondisi `if: github.event_name == 'push'`.
+1. Hubungkan repo ini ke proyek Bitrise. Setelah `bitrise.yml` ada di branch default proyek, pilih **Workflows → Change storage**, gunakan penyimpanan di repo, lalu pilih **Validate and save**. [Panduan penyimpanan konfigurasi Bitrise](https://docs.bitrise.io/en/bitrise-ci/configure-builds/configuration-yaml/storing-an-apps-configuration-yaml)
+2. Salin slug dari bagian setelah `/app/` di URL proyek Bitrise. Di repo GitHub, buka **Settings → Secrets and variables → Actions → Variables**, lalu simpan slug tersebut sebagai repository variable `BITRISE_APP_SLUG`. [Panduan App Slug Bitrise](https://docs.bitrise.io/en/bitrise-ci/api/identifying-workspaces-and-apps-with-their-slugs)
+3. Di Bitrise, buka **Account settings → Security → Personal access tokens → Create token** dari akun yang punya peran Developer, Admin, atau Owner pada proyek. Salin token dan simpan sebagai repository secret `BITRISE_API_TOKEN` di tab **Secrets** pada halaman GitHub Actions yang sama. [Panduan token Bitrise](https://docs.bitrise.io/en/bitrise-platform/accounts/personal-access-tokens) · [Peran untuk memicu build](https://docs.bitrise.io/en/bitrise-ci/api/triggering-and-aborting-builds)
+4. Di Bitrise, buka tab **Triggers** pada workflow APK dan nonaktifkan trigger Git yang juga memulai build APK. GitHub Actions menjadi pemicu otomatis untuk build tersebut. [Panduan trigger Bitrise](https://docs.bitrise.io/en/bitrise-ci/run-and-analyze-builds/build-triggers/configuring-build-triggers)
+
+Setelah build final sukses, unduh `app-debug.apk` dari tab **Artifacts** di Bitrise dan unggah file yang sama secara manual ke GitHub Releases.
 
 APK ini untuk uji coba internal. Jika tanda tangan debug berbeda dari APK yang sudah terpasang, hapus versi lama sebelum memasang APK baru.
 

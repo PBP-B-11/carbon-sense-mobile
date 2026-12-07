@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:carbon_sense_mobile/core/session.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +54,7 @@ void main() {
   late http.Client client;
 
   setUp(() {
-    AppSession.token.value = null;
+    AuthSession.token.value = null;
     requests = [];
     reply = server();
     client = MockClient((request) async {
@@ -63,14 +63,19 @@ void main() {
     });
   });
 
-  tearDown(() => AppSession.token.value = null);
+  tearDown(() => AuthSession.token.value = null);
 
-  Future<void> pumpTracker(WidgetTester tester) async {
+  Future<void> pumpTracker(
+    WidgetTester tester, {
+    VoidCallback? onSignIn,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: TrackerPage(client: client)),
+        home: Scaffold(
+          body: TrackerPage(client: client, onSignIn: onSignIn),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -89,7 +94,7 @@ void main() {
   testWidgets('signed-in users load the monthly dashboard with their token', (
     tester,
   ) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     await pumpTracker(tester);
 
     expect(requests.map((r) => r.url.path), [
@@ -107,7 +112,7 @@ void main() {
   });
 
   testWidgets('a failed load shows the error and retries', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     reply = (_) => http.Response('', 503);
     await pumpTracker(tester);
 
@@ -127,38 +132,36 @@ void main() {
   testWidgets('signing out elsewhere returns to the sign-in prompt', (
     tester,
   ) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     await pumpTracker(tester);
     expect(find.text('Masuk untuk mulai mencatat'), findsNothing);
 
-    AppSession.token.value = null;
+    AuthSession.token.value = null;
     await tester.pumpAndSettle();
 
     expect(find.text('Masuk untuk mulai mencatat'), findsOneWidget);
   });
 
-  testWidgets('signing in from the Tracker tab shares the session', (
-    tester,
-  ) async {
-    reply = (request) => request.url.path == '/api/v1/auth/login/'
-        ? jsonResponse({'token': 'fresh-token', 'username': 'rizki'})
-        : server()(request);
-    await pumpTracker(tester);
+  testWidgets('Masuk asks the app to open the Profil tab', (tester) async {
+    var signInRequests = 0;
+    await pumpTracker(tester, onSignIn: () => signInRequests++);
 
+    expect(find.textContaining('Masuk melalui tab Profil'), findsOneWidget);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Carbon Sense'), findsOneWidget);
 
-    Finder field(String label) => find.widgetWithText(TextFormField, label);
-    await tester.enterText(field('Nama pengguna'), 'rizki');
-    await tester.enterText(field('Kata sandi'), 'kata-sandi-tes');
-    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    expect(signInRequests, 1);
+    expect(requests, isEmpty);
+  });
+
+  testWidgets('signing in on another tab loads the tracker', (tester) async {
+    await pumpTracker(tester);
+
+    AuthSession.token.value = 'fresh-token';
     await tester.pumpAndSettle();
 
-    expect(AppSession.token.value, 'fresh-token');
-    expect(find.text('Dashboard emisi'), findsOneWidget);
+    expect(find.text('Masuk untuk mulai mencatat'), findsNothing);
     expect(requests.map((r) => r.url.path), [
-      '/api/v1/auth/login/',
       '/api/v1/tracker/dashboard/',
       '/api/v1/tracker/activities/',
     ]);
@@ -168,7 +171,7 @@ void main() {
   testWidgets('accounts without activities see the empty state', (
     tester,
   ) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     reply = server(activities: 0);
     await pumpTracker(tester);
 
@@ -178,7 +181,7 @@ void main() {
   });
 
   testWidgets('recent history shows only the latest three', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     reply = server(activities: 5);
     await pumpTracker(tester);
     await tester.scrollUntilVisible(find.text('Naik mobil 3 km'), 200);
@@ -190,7 +193,7 @@ void main() {
   });
 
   testWidgets('the add button opens the activity sheet', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     await pumpTracker(tester);
 
     await tester.tap(find.text('Tambah aktivitas'));
@@ -201,7 +204,7 @@ void main() {
   });
 
   testWidgets('quick chips open the sheet on that activity', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     reply = server(activities: 0);
     await pumpTracker(tester);
     expect(find.text('Tambah aktivitas'), findsNothing);
@@ -216,7 +219,7 @@ void main() {
   testWidgets('saving refreshes the dashboard and can be undone', (
     tester,
   ) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     final base = server();
     reply = (request) => switch ((request.method, request.url.path)) {
       ('POST', '/api/v1/tracker/estimate/') => jsonResponse({
@@ -255,7 +258,7 @@ void main() {
   });
 
   testWidgets('tapping a recent activity opens it for editing', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     final base = server();
     reply = (request) =>
         request.method == 'PUT' ? jsonResponse(activity(1)) : base(request);
@@ -277,7 +280,7 @@ void main() {
   });
 
   testWidgets('Lihat semua opens the full history', (tester) async {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     await pumpTracker(tester);
 
     await tester.scrollUntilVisible(find.text('Lihat semua'), 200);

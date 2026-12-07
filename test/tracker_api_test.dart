@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/core/api_client.dart';
-import 'package:carbon_sense_mobile/core/session.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_api.dart';
 import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,7 +78,7 @@ void main() {
   late TrackerApi api;
 
   setUp(() {
-    AppSession.token.value = 'abc123';
+    AuthSession.token.value = 'abc123';
     requests = [];
     api = TrackerApi(
       ApiClient(
@@ -90,7 +90,7 @@ void main() {
     );
   });
 
-  tearDown(() => AppSession.token.value = null);
+  tearDown(() => AuthSession.token.value = null);
 
   test('dashboard parses numbers, categories and chart', () async {
     reply = (_) => jsonResponse(dashboardJson);
