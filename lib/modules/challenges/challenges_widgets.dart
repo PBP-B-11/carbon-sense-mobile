@@ -124,19 +124,20 @@ class ActiveChallengeCard extends StatelessWidget {
     required this.streakAtRisk,
     required this.busy,
     required this.onCheckIn,
-    required this.onLeave,
     required this.onTap,
+    this.item,
   });
 
   final ActiveChallengeProgress active;
+  final ChallengeItem? item;
   final bool streakAtRisk;
   final bool busy;
   final VoidCallback onCheckIn;
-  final VoidCallback onLeave;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final detail = item;
     return InkWell(
       onTap: onTap,
       borderRadius: csHeroRadius,
@@ -189,39 +190,38 @@ class ActiveChallengeCard extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: const BoxDecoration(
-                    color: csSuccessSoft,
+                    color: csWarningSoft,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.emoji_events_outlined,
+                  child: Icon(
+                    challengeIconData(detail?.icon ?? 'trophy'),
                     color: csInk,
                     size: 22,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Tantangan Aktif',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: csBrand,
-                        ),
-                      ),
-                      Text(active.title, style: csHeading(18)),
-                    ],
+                  child: Text(
+                    active.title,
+                    style: csHeading(18),
+                    semanticsLabel: 'Tantangan Aktif: ${active.title}',
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Berhenti',
-                  onPressed: busy ? null : onLeave,
-                  icon: const Icon(Icons.close, color: csDanger, size: 20),
-                ),
+                if (detail != null) ...[
+                  const SizedBox(width: 8),
+                  ChallengePointsPill('+${detail.points}'),
+                ],
               ],
             ),
+            if (detail != null && detail.description.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                detail.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: csMuted),
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -239,7 +239,7 @@ class ActiveChallengeCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             CsProgressBar(percent: active.percent),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             ChallengeCheckInButton(
               checkedToday: active.checkedToday,
               busy: busy,
@@ -252,13 +252,39 @@ class ActiveChallengeCard extends StatelessWidget {
   }
 }
 
+class ChallengePointsPill extends StatelessWidget {
+  const ChallengePointsPill(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: csAmber,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: csInk, width: 1.5),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: csInk,
+        ),
+      ),
+    );
+  }
+}
+
 class ChallengeCheckInButton extends StatelessWidget {
   const ChallengeCheckInButton({
     super.key,
     required this.checkedToday,
     required this.busy,
     required this.onPressed,
-    this.height = 42,
+    this.height = 48,
   });
 
   final bool checkedToday;
@@ -268,33 +294,11 @@ class ChallengeCheckInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
+    return CsPrimaryButton(
       height: height,
-      child: FilledButton.icon(
-        onPressed: busy || checkedToday ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: csAmber,
-          foregroundColor: csInk,
-          disabledBackgroundColor: csSunken,
-          disabledForegroundColor: csBorderDefault,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-            side: BorderSide(
-              color: checkedToday ? Colors.transparent : csInk,
-              width: 1.5,
-            ),
-          ),
-        ),
-        icon: Icon(
-          checkedToday ? Icons.check_circle : Icons.check_circle_outline,
-          size: 18,
-        ),
-        label: Text(
-          checkedToday ? 'Sudah check-in hari ini' : 'Check-in hari ini',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      icon: checkedToday ? Icons.check_circle : Icons.check,
+      label: checkedToday ? 'Sudah check-in hari ini' : 'Check-in hari ini',
+      onPressed: busy || checkedToday ? null : onPressed,
     );
   }
 }
@@ -382,25 +386,7 @@ class BadgesPreviewCard extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: badge.isEarned ? csAmber : csSunken,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: badge.isEarned ? csInk : csBorderDefault,
-                            width: badge.isEarned ? 2 : 1,
-                          ),
-                        ),
-                        child: Icon(
-                          badge.isEarned
-                              ? challengeIconData(badge.icon)
-                              : Icons.lock_outline,
-                          size: 22,
-                          color: badge.isEarned ? csInk : csMuted,
-                        ),
-                      ),
+                      ChallengeBadgeCircle(badge: badge, size: 56),
                       const SizedBox(height: 6),
                       Text(
                         badge.name,
@@ -461,40 +447,9 @@ class ChallengeTile extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: toneBackground(item.tone),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      challengeIconData(item.icon),
-                      size: 18,
-                      color: toneForeground(item.tone),
-                    ),
-                  ),
+                  Icon(challengeIconData(item.icon), size: 20, color: csInk),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(item.title, style: csHeading(17))),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: csAmber,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: csInk, width: 1.5),
-                    ),
-                    child: Text(
-                      '+${item.points}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: csInk,
-                      ),
-                    ),
-                  ),
+                  Expanded(child: Text(item.title, style: csHeading(18))),
                 ],
               ),
               const SizedBox(height: 8),
@@ -565,6 +520,42 @@ class ChallengeTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Earned badge = amber disc with ink outline; locked = dashed sunken disc.
+class ChallengeBadgeCircle extends StatelessWidget {
+  const ChallengeBadgeCircle({
+    super.key,
+    required this.badge,
+    required this.size,
+  });
+
+  final ChallengeBadge badge;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!badge.isEarned) {
+      return CsDashedCircle(
+        size: size,
+        child: Icon(Icons.lock_outline, size: size * 0.42, color: csMuted),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: csAmber,
+        shape: BoxShape.circle,
+        border: Border.all(color: csInk, width: 2),
+      ),
+      child: Icon(
+        challengeIconData(badge.icon),
+        size: size * 0.42,
+        color: csInk,
       ),
     );
   }
