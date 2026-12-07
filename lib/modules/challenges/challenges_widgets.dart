@@ -30,6 +30,9 @@ IconData challengeIconData(String name) => switch (name) {
   'award' || 'medal' => Icons.workspace_premium_outlined,
   'tumbler' => Icons.local_drink_outlined,
   'recycle' => Icons.recycling_outlined,
+  'sun' => Icons.wb_sunny_outlined,
+  'car' => Icons.directions_car_outlined,
+  'star' => Icons.star_outline,
   _ => Icons.emoji_events_outlined,
 };
 
