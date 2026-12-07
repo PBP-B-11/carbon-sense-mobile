@@ -326,5 +326,42 @@ void main() {
       expect(find.text('Riwayat aktivitas'), findsNothing);
       expect(result, isTrue);
     });
+
+    testWidgets('the edit sheet button deletes with the same undo', (
+      tester,
+    ) async {
+      await openHistory(tester);
+      await tester.tap(find.text('Listrik 4 kWh'));
+      await tester.pumpAndSettle();
+
+      final delete = find.text('Hapus aktivitas');
+      await tester.ensureVisible(delete);
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Listrik 4 kWh'), findsNothing);
+      expect(find.text('Aktivitas dihapus'), findsOneWidget);
+      expect(deletes(), isEmpty);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(deletes(), ['/api/v1/tracker/activities/2/']);
+    });
+  });
+
+  testWidgets('a hint explains tap to edit and swipe to delete', (
+    tester,
+  ) async {
+    const hint = 'Ketuk untuk mengubah · geser ke kiri untuk menghapus';
+    reply = (_) => jsonResponse(page2);
+    await openHistory(tester);
+    expect(find.text(hint), findsOneWidget);
+
+    // Tidak ada baris yang bisa digeser, jadi petunjuknya disembunyikan.
+    await tapFilter(tester, 'Listrik');
+    expect(find.text('Belum ada aktivitas Listrik.'), findsOneWidget);
+    expect(find.text(hint), findsNothing);
   });
 }

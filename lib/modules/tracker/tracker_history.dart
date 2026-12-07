@@ -80,12 +80,8 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
     if (mounted) Navigator.of(context).pop(_changed);
   }
 
-  Future<bool> _confirmDelete(Activity activity) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (_) => _DeleteDialog(activity: activity),
-      ) ??
-      false;
+  Future<bool> _confirmDelete(Activity activity) =>
+      confirmDeleteActivity(context, activity);
 
   /// Hapus dari daftar sekarang, tetapi kirim DELETE setelah snackbar
   /// "Urungkan" ditutup sehingga pengguna masih bisa membatalkannya.
@@ -179,12 +175,15 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
   }
 
   Future<void> _edit(Activity activity) async {
-    final saved = await showActivitySheet(
+    final result = await showActivitySheet(
       context,
       api: widget.api,
       editing: activity,
     );
-    if (saved == null || !mounted) return;
+    if (result == null || !mounted) return;
+    // Sama seperti menggeser: hilang dulu, DELETE setelah snackbar tertutup.
+    if (result.deleted) return _delete(activity);
+    final saved = result.activity;
     _changed = true;
     // Tanggal bisa berubah, jadi urutan dan kelompok dimuat ulang dari server.
     await _reload();
@@ -240,6 +239,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
                       _header(),
                       const SizedBox(height: 16),
                       _filters(),
+                      if (visible.isNotEmpty) const _GestureHint(),
                       const SizedBox(height: 8),
                       for (final MapEntry(key: day, value: items)
                           in groups.entries)
@@ -371,6 +371,31 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
       ),
     );
   }
+}
+
+/// Petunjuk cara mengubah dan menghapus. Pembaca layar tidak membacanya
+/// karena tiap baris sudah punya aksi "Hapus" sendiri.
+class _GestureHint extends StatelessWidget {
+  const _GestureHint();
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+      child: Row(
+        children: [
+          Icon(Icons.swipe_left_outlined, size: 16, color: trackerMuted),
+          SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Ketuk untuk mengubah · geser ke kiri untuk menghapus',
+              style: TextStyle(fontSize: 12, color: trackerMuted),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Judul hari dengan total emisinya, lalu kartu berisi aktivitas hari itu.
@@ -511,95 +536,4 @@ class _SwipeToDelete extends StatelessWidget {
       child: child,
     ),
   );
-}
-
-/// Dialog "Hapus aktivitas ini?" dengan tombol Batal dan Hapus.
-class _DeleteDialog extends StatelessWidget {
-  const _DeleteDialog({required this.activity});
-
-  final Activity activity;
-
-  @override
-  Widget build(BuildContext context) {
-    const danger = Color(0xFFA9231D);
-    final title = activity.type.describe(activity.quantity);
-
-    return Dialog(
-      backgroundColor: trackerPaper,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: const BorderSide(color: trackerInk, width: 2),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(fontFamily: 'Figtree', color: trackerInk),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CircleAvatar(
-                radius: 22,
-                backgroundColor: Color(0xFFF6D6D1),
-                foregroundColor: danger,
-                child: Icon(Icons.delete_outline),
-              ),
-              const SizedBox(height: 16),
-              Semantics(
-                header: true,
-                child: Text('Hapus aktivitas ini?', style: trackerHeading(22)),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '"$title" pada ${formatShortDate(activity.date)} '
-                '(${formatKg(activity.emissionKg)} kg CO₂e) akan dihapus dari '
-                'riwayat dan total emisimu.',
-                style: const TextStyle(fontSize: 13, height: 1.5),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        foregroundColor: trackerInk,
-                        side: const BorderSide(color: trackerInk, width: 2),
-                      ),
-                      child: const Text(
-                        'Batal',
-                        style: TextStyle(
-                          fontFamily: 'Figtree',
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        foregroundColor: danger,
-                        side: const BorderSide(color: danger, width: 2),
-                      ),
-                      child: const Text(
-                        'Hapus',
-                        style: TextStyle(
-                          fontFamily: 'Figtree',
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

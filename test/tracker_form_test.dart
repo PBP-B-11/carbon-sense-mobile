@@ -11,7 +11,7 @@ import 'package:http/testing.dart';
 
 late List<http.Request> requests;
 late http.Response Function(http.Request) reply;
-Activity? sheetResult;
+ActivitySheetResult? sheetResult;
 
 Map<String, Object> savedJson({String quantity = '15.00'}) => {
   'id': 9,
@@ -247,7 +247,8 @@ void main() {
       'description': 'Ke kampus',
     });
     expect(find.text('Catat aktivitas'), findsNothing);
-    expect(sheetResult?.id, 9);
+    expect(sheetResult?.activity.id, 9);
+    expect(sheetResult?.deleted, isFalse);
   });
 
   testWidgets('an empty form is not sent', (tester) async {
@@ -294,7 +295,7 @@ void main() {
     expect(save.url.path, '/api/v1/tracker/activities/9/');
     expect(jsonDecode(save.body), containsPair('date', '2026-12-01'));
     expect(jsonDecode(save.body), containsPair('quantity', '20.00'));
-    expect(sheetResult?.quantity, 20);
+    expect(sheetResult?.activity.quantity, 20);
   });
 
   testWidgets('a failed save keeps the sheet open with the message', (
@@ -314,5 +315,46 @@ void main() {
     expect(find.text('Catat aktivitas'), findsOneWidget);
     expect(find.text('Gagal menghitung emisi. Coba lagi.'), findsOneWidget);
     expect(sheetResult, isNull);
+  });
+
+  testWidgets('only the edit sheet offers Hapus aktivitas', (tester) async {
+    await openSheet(tester);
+    expect(find.text('Hapus aktivitas'), findsNothing);
+  });
+
+  testWidgets('Hapus aktivitas confirms, then asks the caller to delete', (
+    tester,
+  ) async {
+    reply = fakeServer;
+    final activity = Activity(
+      id: 9,
+      type: ActivityType.electricity,
+      quantity: 3.5,
+      emissionKg: 2.4,
+      date: DateTime(2026, 12, 7),
+    );
+    await openSheet(tester, editing: activity);
+
+    final delete = find.text('Hapus aktivitas');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus aktivitas ini?'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah aktivitas'), findsOneWidget);
+    expect(sheetResult, isNull);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ubah aktivitas'), findsNothing);
+    expect(sheetResult?.deleted, isTrue);
+    expect(sheetResult?.activity.id, 9);
+    // Sheet tidak menghapus sendiri; pemanggil yang mengirim DELETE.
+    expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
   });
 }

@@ -290,4 +290,48 @@ void main() {
     expect(find.text('Riwayat aktivitas'), findsOneWidget);
     expect(requests.last.url.queryParameters, {'page': '1'});
   });
+
+  testWidgets('deleting from the dashboard can be undone by re-creating', (
+    tester,
+  ) async {
+    AuthSession.token.value = 'abc123';
+    final base = server();
+    reply = (request) => switch ((request.method, request.url.path)) {
+      ('DELETE', _) => http.Response('', 204),
+      ('POST', '/api/v1/tracker/activities/') => jsonResponse(activity(1), 201),
+      _ => base(request),
+    };
+    await pumpTracker(tester);
+
+    await tester.tap(find.text('Naik mobil 1 km'));
+    await tester.pumpAndSettle();
+    final delete = find.text('Hapus aktivitas');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    Iterable<String> calls() =>
+        requests.map((r) => '${r.method} ${r.url.path}');
+    expect(calls(), contains('DELETE /api/v1/tracker/activities/1/'));
+    expect(find.text('Aktivitas dihapus'), findsOneWidget);
+    expect(
+      requests.where((r) => r.url.path == '/api/v1/tracker/dashboard/'),
+      hasLength(2),
+    );
+
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+
+    final recreate = requests.lastWhere(
+      (r) => r.method == 'POST' && r.url.path == '/api/v1/tracker/activities/',
+    );
+    expect(jsonDecode(recreate.body), {
+      'activity_type': 'car_travel',
+      'quantity': '1.00',
+      'date': '2026-12-01',
+      'description': '',
+    });
+  });
 }

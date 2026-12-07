@@ -11,15 +11,19 @@ import 'tracker_widgets.dart';
 
 const _danger = Color(0xFFA9231D);
 
+/// Hasil sheet: aktivitas yang disimpan, atau yang diminta untuk dihapus.
+typedef ActivitySheetResult = ({Activity activity, bool deleted});
+
 /// Membuka sheet "Catat aktivitas", atau "Ubah aktivitas" jika [editing] diisi.
 ///
-/// Mengembalikan aktivitas yang tersimpan, atau `null` jika sheet ditutup.
-Future<Activity?> showActivitySheet(
+/// Mengembalikan hasilnya, atau `null` jika sheet ditutup. Penghapusan
+/// dikerjakan pemanggil agar tiap layar bisa menyediakan "Urungkan".
+Future<ActivitySheetResult?> showActivitySheet(
   BuildContext context, {
   required TrackerApi api,
   ActivityType initialType = ActivityType.carTravel,
   Activity? editing,
-}) => showModalBottomSheet<Activity>(
+}) => showModalBottomSheet<ActivitySheetResult>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -137,7 +141,9 @@ class _ActivitySheetState extends State<ActivitySheet> {
       final saved = editing == null
           ? await widget.api.create(input)
           : await widget.api.update(editing.id, input);
-      if (mounted) Navigator.of(context).pop(saved);
+      if (mounted) {
+        Navigator.of(context).pop((activity: saved, deleted: false));
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       // Sesi berakhir: tutup sheet, halaman Tracker meminta masuk lagi.
@@ -150,6 +156,11 @@ class _ActivitySheetState extends State<ActivitySheet> {
         _saveError = error.message;
       });
     }
+  }
+
+  Future<void> _delete(Activity activity) async {
+    if (!await confirmDeleteActivity(context, activity) || !mounted) return;
+    Navigator.of(context).pop((activity: activity, deleted: true));
   }
 
   void _selectType(ActivityType type) {
@@ -389,6 +400,23 @@ class _ActivitySheetState extends State<ActivitySheet> {
                   expand: true,
                   onPressed: _saving ? null : _save,
                 ),
+                if (widget.editing case final editing?) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _delete(editing),
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    label: const Text('Hapus aktivitas'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(49),
+                      foregroundColor: _danger,
+                      side: const BorderSide(color: _danger, width: 2),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Figtree',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

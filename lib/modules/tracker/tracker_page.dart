@@ -107,13 +107,15 @@ class _TrackerPageState extends State<TrackerPage> {
     ActivityType initialType = ActivityType.carTravel,
     Activity? editing,
   }) async {
-    final saved = await showActivitySheet(
+    final result = await showActivitySheet(
       context,
       api: _api,
       initialType: initialType,
       editing: editing,
     );
-    if (saved == null || !mounted) return;
+    if (result == null || !mounted) return;
+    final saved = result.activity;
+    if (result.deleted) return _deleteActivity(saved);
     unawaited(_load());
     final detail =
         '${saved.type.describe(saved.quantity)} · '
@@ -130,6 +132,38 @@ class _TrackerPageState extends State<TrackerPage> {
   Future<void> _openHistory() async {
     final changed = await showTrackerHistory(context, _api);
     if (changed && mounted) unawaited(_load());
+  }
+
+  // Dashboard langsung menghapus lalu memuat ulang agar totalnya tepat;
+  // "Urungkan" mencatat ulang aktivitas yang sama.
+  Future<void> _deleteActivity(Activity activity) async {
+    try {
+      await _api.delete(activity.id);
+    } on ApiException catch (error) {
+      if (mounted) _showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
+    if (!mounted) return;
+    unawaited(_load());
+    _showSnackBar(
+      trackerSnackBar(
+        title: 'Aktivitas dihapus',
+        detail:
+            '${activity.type.describe(activity.quantity)}, '
+            '${formatShortDate(activity.date)}.',
+        onUndo: () => _undoDelete(activity),
+      ),
+    );
+  }
+
+  Future<void> _undoDelete(Activity activity) async {
+    try {
+      await _api.create(activity.toInput());
+      if (mounted) unawaited(_load());
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   // Urungkan aktivitas baru dengan menghapusnya lagi.
