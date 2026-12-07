@@ -6,6 +6,7 @@ import '../shared/cs_theme.dart';
 import 'community_api.dart';
 import 'community_models.dart';
 import 'community_widgets.dart';
+import 'post_form_page.dart';
 
 class KomunitasPage extends StatefulWidget {
   const KomunitasPage({super.key, this.client});
@@ -172,6 +173,26 @@ class _KomunitasPageState extends State<KomunitasPage> {
     });
   }
 
+  Future<void> _openPostForm() async {
+    if (AuthSession.token.value == null) {
+      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      return;
+    }
+    final post = await Navigator.of(context).push<CommunityPost>(
+      MaterialPageRoute(builder: (_) => PostFormPage(api: _api)),
+    );
+    if (post == null || !mounted) return;
+    // Hapus filter dan pencarian supaya postingan baru terlihat.
+    _searchController.clear();
+    _searching = false;
+    _category = null;
+    _query = '';
+    _posts = [];
+    _hasNext = false;
+    _notify('Postingan terkirim.');
+    await _reload();
+  }
+
   void _notify(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -200,6 +221,27 @@ class _KomunitasPageState extends State<KomunitasPage> {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _list(),
+        Positioned(
+          right: 20,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            // Tab lain bisa punya FAB sendiri di IndexedStack yang sama.
+            heroTag: 'community-write',
+            onPressed: _openPostForm,
+            backgroundColor: csBrand,
+            foregroundColor: csSurface,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Tulis'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _list() {
     return RefreshIndicator(
       color: csBrand,
       onRefresh: _reload,
@@ -207,7 +249,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
         onNotification: _onScroll,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
           children: [
             CommunityHeader(
               searching: _searching,

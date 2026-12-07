@@ -416,6 +416,98 @@ void main() {
       expect(find.byTooltip('Suka'), findsOneWidget);
     });
 
+    testWidgets('guests are asked to sign in before writing', (tester) async {
+      await pumpFeed(tester, (_) async => page([1]));
+
+      await tester.tap(find.text('Tulis'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Silakan masuk di tab Profil terlebih dahulu.'),
+        findsOneWidget,
+      );
+      expect(find.text('Tulis postingan'), findsNothing);
+    });
+
+    testWidgets('writing a post keeps the text on cooldown, then sends it', (
+      tester,
+    ) async {
+      AuthSession.token.value = 'abc';
+      final bodies = <Object?>[];
+      var feedRequests = 0;
+      await pumpFeed(tester, (request) async {
+        if (request.url.path.endsWith('/profile/')) {
+          return jsonResponse({'username': 'rani'});
+        }
+        if (request.method == 'GET') {
+          feedRequests++;
+          return page([feedRequests]);
+        }
+        bodies.add(jsonDecode(request.body));
+        return bodies.length == 1
+            ? jsonResponse({}, 429, {'retry-after': '8'})
+            : jsonResponse(post(9), 201);
+      });
+
+      await tester.tap(find.text('Tulis'));
+      await tester.pumpAndSettle();
+      expect(find.text('rani'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Berita'), findsNothing);
+
+      // Teks kosong tidak bisa dikirim.
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.tap(find.text('Posting'));
+      await tester.pumpAndSettle();
+      expect(bodies, isEmpty);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Diskusi'));
+      await tester.enterText(find.byType(TextField), ' Naik sepeda yuk ');
+      await tester.pump();
+      await tester.tap(find.text('Posting'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tunggu 8 detik sebelum mencoba lagi.'), findsOneWidget);
+      expect(find.text(' Naik sepeda yuk '), findsOneWidget);
+
+      await tester.tap(find.text('Posting'));
+      await tester.pumpAndSettle();
+
+      expect(bodies.last, {
+        'category': 'diskusi',
+        'content': 'Naik sepeda yuk',
+      });
+      expect(find.text('Tulis postingan'), findsNothing);
+      expect(find.text('Postingan terkirim.'), findsOneWidget);
+      expect(find.text('Postingan 2'), findsOneWidget);
+    });
+
+    testWidgets('closing a draft asks before discarding it', (tester) async {
+      AuthSession.token.value = 'abc';
+      await pumpFeed(
+        tester,
+        (request) async => request.url.path.endsWith('/profile/')
+            ? jsonResponse({'username': 'rani'})
+            : page([1]),
+      );
+      await tester.tap(find.text('Tulis'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Draf');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjut menulis'));
+      await tester.pumpAndSettle();
+      expect(find.text('Draf'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buang'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tulis postingan'), findsNothing);
+      expect(find.text('Postingan 1'), findsOneWidget);
+    });
+
     testWidgets('a news post without caption shows the article', (
       tester,
     ) async {
