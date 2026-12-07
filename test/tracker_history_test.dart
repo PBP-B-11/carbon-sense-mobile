@@ -220,4 +220,111 @@ void main() {
 
     expect(find.text('Riwayat aktivitas'), findsNothing);
   });
+
+  group('swipe to delete', () {
+    Iterable<String> deletes() =>
+        requests.where((r) => r.method == 'DELETE').map((r) => r.url.path);
+
+    setUp(() {
+      final base = reply;
+      reply = (request) =>
+          request.method == 'DELETE' ? http.Response('', 204) : base(request);
+    });
+
+    Future<void> swipe(WidgetTester tester, String title) async {
+      await tester.drag(find.text(title), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Batal keeps the activity', (tester) async {
+      await openHistory(tester);
+      await swipe(tester, 'Naik mobil 15 km');
+
+      expect(find.text('Hapus aktivitas ini?'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Naik mobil 15 km'), findsOneWidget);
+      expect(deletes(), isEmpty);
+    });
+
+    testWidgets('Hapus removes it and deletes after the snackbar', (
+      tester,
+    ) async {
+      await openHistory(tester);
+      await swipe(tester, 'Naik mobil 15 km');
+
+      final today = formatShortDate(DateTime.now());
+      expect(
+        find.text(
+          '"Naik mobil 15 km" pada $today (3,2 kg CO₂e) akan dihapus dari '
+          'riwayat dan total emisimu.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Naik mobil 15 km'), findsNothing);
+      expect(find.text('Aktivitas dihapus'), findsOneWidget);
+      expect(find.text('Naik mobil 15 km, $today.'), findsOneWidget);
+      // Hari ini sekarang hanya berisi aktivitas listrik.
+      expect(find.text('1,9 kg'), findsWidgets);
+      expect(deletes(), isEmpty);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(deletes(), ['/api/v1/tracker/activities/1/']);
+    });
+
+    testWidgets('Urungkan brings it back without deleting', (tester) async {
+      await openHistory(tester);
+      await swipe(tester, 'Naik mobil 15 km');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Naik mobil 15 km'), findsOneWidget);
+      expect(deletes(), isEmpty);
+    });
+
+    testWidgets('a failed delete puts the activity back', (tester) async {
+      final base = reply;
+      reply = (request) =>
+          request.method == 'DELETE' ? http.Response('', 503) : base(request);
+      await openHistory(tester);
+      await swipe(tester, 'Listrik 4 kWh');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Listrik 4 kWh'), findsOneWidget);
+      expect(
+        find.text('Gagal menghapus. Server sedang tidak tersedia. Coba lagi.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('going back sends a pending delete first', (tester) async {
+      await openHistory(tester);
+      await swipe(tester, 'Naik mobil 15 km');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+      expect(deletes(), isEmpty);
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      expect(deletes(), ['/api/v1/tracker/activities/1/']);
+      expect(find.text('Riwayat aktivitas'), findsNothing);
+      expect(result, isTrue);
+    });
+  });
 }

@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
@@ -43,6 +46,9 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
   // Respons lama diabaikan setelah daftar dimuat ulang.
   int _generation = 0;
 
+  // Penghapusan yang masih menunggu snackbar "Urungkan" ditutup.
+  final List<Future<void>> _pendingDeletes = [];
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +67,72 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
   // Sesi berakhir (misalnya token ditolak): kembali ke dashboard.
   void _onSessionChanged() {
     if (!AppSession.isSignedIn && mounted) Navigator.of(context).pop(_changed);
+  }
+
+  // Kirim penghapusan yang tertunda dulu agar dashboard memuat data terbaru.
+  Future<void> _close() async {
+    if (_pendingDeletes.isNotEmpty) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      await Future.wait([..._pendingDeletes]);
+    }
+    if (mounted) Navigator.of(context).pop(_changed);
+  }
+
+  Future<bool> _confirmDelete(Activity activity) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => _DeleteDialog(activity: activity),
+      ) ??
+      false;
+
+  /// Hapus dari daftar sekarang, tetapi kirim DELETE setelah snackbar
+  /// "Urungkan" ditutup sehingga pengguna masih bisa membatalkannya.
+  void _delete(Activity activity) {
+    final index = _items.indexOf(activity);
+    if (index < 0) return;
+    setState(() => _items.removeAt(index));
+    _changed = true;
+
+    final pending = _finishDelete(activity, index);
+    _pendingDeletes.add(pending);
+    pending.whenComplete(() => _pendingDeletes.remove(pending));
+  }
+
+  Future<void> _finishDelete(Activity activity, int index) async {
+    // Diambil di awal karena DELETE bisa terkirim setelah layar ditutup.
+    final api = widget.api;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    var undone = false;
+    final snackBar = messenger.showSnackBar(
+      trackerSnackBar(
+        title: 'Aktivitas dihapus',
+        detail:
+            '${activity.type.describe(activity.quantity)}, '
+            '${formatShortDate(activity.date)}.',
+        onUndo: () => undone = true,
+      ),
+    );
+    await snackBar.closed;
+
+    if (undone) {
+      _restore(activity, index);
+      return;
+    }
+    try {
+      await api.delete(activity.id);
+    } on ApiException catch (error) {
+      _restore(activity, index);
+      if (mounted && error.statusCode != 401) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Gagal menghapus. ${error.message}')),
+        );
+      }
+    }
+  }
+
+  void _restore(Activity activity, int index) {
+    if (!mounted) return;
+    setState(() => _items.insert(min(index, _items.length), activity));
   }
 
   void _onScroll() {
@@ -144,7 +216,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
     return PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
+        if (!didPop) _close();
       },
       child: Scaffold(
         backgroundColor: trackerCream,
@@ -173,6 +245,8 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
                           heading: formatDayHeading(day, today),
                           activities: items,
                           onTap: _edit,
+                          confirmDelete: _confirmDelete,
+                          onDelete: _delete,
                         ),
                       _footer(isEmpty: visible.isEmpty),
                     ],
@@ -189,7 +263,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
   Widget _header() => Row(
     children: [
       IconButton.outlined(
-        onPressed: () => Navigator.of(context).pop(_changed),
+        onPressed: _close,
         tooltip: 'Kembali',
         style: IconButton.styleFrom(
           foregroundColor: trackerInk,
@@ -239,7 +313,10 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
               Expanded(child: Text(error, style: const TextStyle(height: 1.4))),
               TextButton(
                 onPressed: _loadMore,
-                style: TextButton.styleFrom(foregroundColor: trackerGreen),
+                style: TextButton.styleFrom(
+                  foregroundColor: trackerGreen,
+                  textStyle: const TextStyle(fontFamily: 'Figtree'),
+                ),
                 child: const Text('Coba lagi'),
               ),
             ],
@@ -268,6 +345,10 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
             style: OutlinedButton.styleFrom(
               foregroundColor: trackerInk,
               side: const BorderSide(color: trackerInk, width: 1.5),
+              textStyle: const TextStyle(
+                fontFamily: 'Figtree',
+                fontWeight: FontWeight.w600,
+              ),
             ),
             child: const Text('Muat lebih banyak'),
           ),
@@ -296,11 +377,15 @@ class _DayGroup extends StatelessWidget {
     required this.heading,
     required this.activities,
     required this.onTap,
+    required this.confirmDelete,
+    required this.onDelete,
   });
 
   final String heading;
   final List<Activity> activities;
   final ValueChanged<Activity> onTap;
+  final Future<bool> Function(Activity) confirmDelete;
+  final ValueChanged<Activity> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -353,9 +438,14 @@ class _DayGroup extends StatelessWidget {
                         thickness: 1,
                         color: trackerLine,
                       ),
-                    ActivityTile(
+                    _SwipeToDelete(
                       activity: activity,
-                      onTap: () => onTap(activity),
+                      confirmDelete: confirmDelete,
+                      onDelete: onDelete,
+                      child: ActivityTile(
+                        activity: activity,
+                        onTap: () => onTap(activity),
+                      ),
                     ),
                   ],
                 ],
@@ -363,6 +453,150 @@ class _DayGroup extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Geser ke kiri untuk menampilkan tombol merah "Hapus". Pembaca layar
+/// mendapat aksi "Hapus" yang sama tanpa perlu menggeser.
+class _SwipeToDelete extends StatelessWidget {
+  const _SwipeToDelete({
+    required this.activity,
+    required this.confirmDelete,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final Activity activity;
+  final Future<bool> Function(Activity) confirmDelete;
+  final ValueChanged<Activity> onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    customSemanticsActions: {
+      const CustomSemanticsAction(label: 'Hapus'): () async {
+        if (await confirmDelete(activity)) onDelete(activity);
+      },
+    },
+    child: Dismissible(
+      key: ValueKey('activity-${activity.id}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => confirmDelete(activity),
+      onDismissed: (_) => onDelete(activity),
+      background: Container(
+        color: const Color(0xFFC8372D),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.delete_outline, color: Colors.white),
+            SizedBox(height: 2),
+            Text(
+              'Hapus',
+              style: TextStyle(
+                fontFamily: 'Figtree',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// Dialog "Hapus aktivitas ini?" dengan tombol Batal dan Hapus.
+class _DeleteDialog extends StatelessWidget {
+  const _DeleteDialog({required this.activity});
+
+  final Activity activity;
+
+  @override
+  Widget build(BuildContext context) {
+    const danger = Color(0xFFA9231D);
+    final title = activity.type.describe(activity.quantity);
+
+    return Dialog(
+      backgroundColor: trackerPaper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: const BorderSide(color: trackerInk, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: 'Figtree', color: trackerInk),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0xFFF6D6D1),
+                foregroundColor: danger,
+                child: Icon(Icons.delete_outline),
+              ),
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text('Hapus aktivitas ini?', style: trackerHeading(22)),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '"$title" pada ${formatShortDate(activity.date)} '
+                '(${formatKg(activity.emissionKg)} kg CO₂e) akan dihapus dari '
+                'riwayat dan total emisimu.',
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: trackerInk,
+                        side: const BorderSide(color: trackerInk, width: 2),
+                      ),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(
+                          fontFamily: 'Figtree',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: danger,
+                        side: const BorderSide(color: danger, width: 2),
+                      ),
+                      child: const Text(
+                        'Hapus',
+                        style: TextStyle(
+                          fontFamily: 'Figtree',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
