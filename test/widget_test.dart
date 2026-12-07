@@ -38,6 +38,8 @@ void main() {
           return http.Response('[]', 200);
         case ('GET', '/api/v1/community/posts/'):
           return http.Response('{"next": null, "results": []}', 200);
+        case ('GET', '/api/v1/community/news/'):
+          return http.Response('{"results": []}', 200);
         case ('GET', '/api/v1/challenges/progress/'):
           progressRequests++;
           expect(authorization, 'Token token-rani');

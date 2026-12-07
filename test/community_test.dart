@@ -241,13 +241,28 @@ void main() {
           'results': [for (final number in numbers) post(number)],
         });
 
+    const article = {
+      'title': 'Mangrove ditanam lagi',
+      'snippet': 'Warga pesisir menanam mangrove.',
+      'url': 'https://example.com/mangrove',
+      'source': 'Media Hijau',
+      'published_at': null,
+    };
+
+    /// Permintaan berita dijawab dengan [news], tidak diteruskan ke [handler].
     Future<void> pumpFeed(
       WidgetTester tester,
-      MockClientHandler handler,
-    ) async {
+      MockClientHandler handler, {
+      List<Object> news = const [],
+    }) async {
+      final client = MockClient(
+        (request) async => request.url.path.endsWith('/community/news/')
+            ? jsonResponse({'results': news})
+            : handler(request),
+      );
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: KomunitasPage(client: MockClient(handler))),
+          home: Scaffold(body: KomunitasPage(client: client)),
         ),
       );
       await tester.pumpAndSettle();
@@ -455,7 +470,6 @@ void main() {
       await tester.tap(find.text('Tulis'));
       await tester.pumpAndSettle();
       expect(find.text('rani'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Berita'), findsNothing);
 
       // Teks kosong tidak bisa dikirim.
       await tester.enterText(find.byType(TextField), '   ');
@@ -509,6 +523,95 @@ void main() {
 
       expect(find.text('Tulis postingan'), findsNothing);
       expect(find.text('Postingan 1'), findsOneWidget);
+    });
+
+    group('news', () {
+      Future<http.Response> Function(http.Request) respond(
+        List<http.Request> shared,
+      ) => (request) async {
+        if (request.url.path.endsWith('/profile/')) {
+          return jsonResponse({'username': 'rani'});
+        }
+        if (request.method == 'GET') return page([1]);
+        shared.add(request);
+        return jsonResponse(post(9), 201);
+      };
+
+      testWidgets('is hidden for other categories and during search', (
+        tester,
+      ) async {
+        await pumpFeed(tester, respond([]), news: [article]);
+        expect(find.text('Berita hangat'), findsOneWidget);
+        expect(find.text('Mangrove ditanam lagi'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Tips'));
+        await tester.pumpAndSettle();
+        expect(find.text('Berita hangat'), findsNothing);
+
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Berita'));
+        await tester.pumpAndSettle();
+        expect(find.text('Berita hangat'), findsOneWidget);
+      });
+
+      testWidgets('shares an article from the carousel without a caption', (
+        tester,
+      ) async {
+        AuthSession.token.value = 'abc';
+        final shared = <http.Request>[];
+        await pumpFeed(tester, respond(shared), news: [article]);
+
+        await tester.tap(find.text('Bagikan ke feed'));
+        await tester.pumpAndSettle();
+        expect(find.byType(NewsPreview), findsOneWidget);
+        expect(shared, isEmpty);
+
+        await tester.tap(find.text('Posting'));
+        await tester.pumpAndSettle();
+
+        expect(shared.single.url.path, endsWith('/community/news/share/'));
+        expect(jsonDecode(shared.single.body), {
+          'url': 'https://example.com/mangrove',
+          'content': '',
+        });
+        expect(find.text('Postingan terkirim.'), findsOneWidget);
+      });
+
+      testWidgets('attaches and detaches an article while writing', (
+        tester,
+      ) async {
+        // Layar tinggi supaya lampiran di bawah kolom teks ikut terlihat.
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        AuthSession.token.value = 'abc';
+        final shared = <http.Request>[];
+        await pumpFeed(tester, respond(shared), news: [article]);
+        await tester.tap(find.text('Tulis'));
+        await tester.pumpAndSettle();
+
+        Future<void> attach() async {
+          await tester.tap(find.text('Lampirkan berita'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Mangrove ditanam lagi').last);
+          await tester.pumpAndSettle();
+        }
+
+        await attach();
+        await tester.tap(find.text('Lepas berita'));
+        await tester.pumpAndSettle();
+        expect(find.byType(NewsPreview), findsNothing);
+
+        await attach();
+        await tester.enterText(find.byType(TextField), 'Keren');
+        await tester.pump();
+        await tester.tap(find.text('Posting'));
+        await tester.pumpAndSettle();
+
+        expect(jsonDecode(shared.single.body), {
+          'url': 'https://example.com/mangrove',
+          'content': 'Keren',
+        });
+      });
     });
 
     group('own posts', () {

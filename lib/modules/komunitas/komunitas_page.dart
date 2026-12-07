@@ -6,6 +6,7 @@ import '../shared/cs_theme.dart';
 import 'community_api.dart';
 import 'community_models.dart';
 import 'community_widgets.dart';
+import 'news_widgets.dart';
 import 'post_detail_page.dart';
 import 'post_form_page.dart';
 
@@ -24,6 +25,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
   final _searchController = TextEditingController();
 
   List<CommunityPost> _posts = [];
+  List<NewsArticle> _news = [];
   PostCategory? _category;
   String _query = '';
   bool _searching = false;
@@ -47,7 +49,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
   void initState() {
     super.initState();
     AuthSession.token.addListener(_onAuthChanged);
-    _reload();
+    _refresh();
   }
 
   @override
@@ -61,6 +63,20 @@ class _KomunitasPageState extends State<KomunitasPage> {
   void _onAuthChanged() {
     _username = null;
     _reload();
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([_reload(), _loadNews()]);
+  }
+
+  /// Berita hanya pelengkap: jika gagal, bagiannya tidak tampil.
+  Future<void> _loadNews() async {
+    try {
+      final news = await _api.fetchNews();
+      if (mounted) setState(() => _news = news);
+    } on CommunityApiException {
+      // Berita yang sudah tampil dibiarkan.
+    }
   }
 
   Future<void> _loadUsername() async {
@@ -210,13 +226,16 @@ class _KomunitasPageState extends State<KomunitasPage> {
     );
   }
 
-  Future<void> _openPostForm() async {
+  /// [article] diisi saat membagikan berita.
+  Future<void> _openPostForm([NewsArticle? article]) async {
     if (AuthSession.token.value == null) {
       _notify('Silakan masuk di tab Profil terlebih dahulu.');
       return;
     }
     final post = await Navigator.of(context).push<CommunityPost>(
-      MaterialPageRoute(builder: (_) => PostFormPage(api: _api)),
+      MaterialPageRoute(
+        builder: (_) => PostFormPage(api: _api, article: article),
+      ),
     );
     if (post == null || !mounted) return;
     // Hapus filter dan pencarian supaya postingan baru terlihat.
@@ -327,7 +346,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
           child: FloatingActionButton.extended(
             // Tab lain bisa punya FAB sendiri di IndexedStack yang sama.
             heroTag: 'community-write',
-            onPressed: _openPostForm,
+            onPressed: () => _openPostForm(),
             backgroundColor: csBrand,
             foregroundColor: csSurface,
             icon: const Icon(Icons.edit_outlined),
@@ -338,10 +357,16 @@ class _KomunitasPageState extends State<KomunitasPage> {
     );
   }
 
+  /// Disembunyikan saat mencari atau menyaring kategori selain berita.
+  bool get _showNews =>
+      _news.isNotEmpty &&
+      _query.isEmpty &&
+      (_category == null || _category == PostCategory.berita);
+
   Widget _list() {
     return RefreshIndicator(
       color: csBrand,
-      onRefresh: _reload,
+      onRefresh: _refresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: ListView(
@@ -365,6 +390,12 @@ class _KomunitasPageState extends State<KomunitasPage> {
               onSelected: (category) => _applyFilter(category, _query),
             ),
             const SizedBox(height: 20),
+            if (_showNews) ...[
+              Text('Berita hangat', style: csHeading(22)),
+              const SizedBox(height: 12),
+              NewsCarousel(articles: _news, onShare: _openPostForm),
+              const SizedBox(height: 24),
+            ],
             Text(
               _query.isEmpty ? 'Terbaru' : 'Hasil untuk "$_query"',
               style: csHeading(22),
@@ -383,7 +414,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
     }
     return [
       if (_error != null)
-        CommunityMessage(message: _error!, onRetry: _reload)
+        CommunityMessage(message: _error!, onRetry: _refresh)
       else if (_posts.isEmpty)
         CommunityMessage(
           message: _category == null && _query.isEmpty

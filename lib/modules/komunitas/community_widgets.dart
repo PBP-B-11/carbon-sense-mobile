@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../shared/cs_theme.dart';
 import 'community_models.dart';
 
-const _newsSoft = Color(0xFFD6EAEF);
-const _newsStrong = Color(0xFF0D5267);
+const newsSoft = Color(0xFFD6EAEF);
+const newsStrong = Color(0xFF0D5267);
 
 /// Teks isi dengan Figtree. `fontVariations` diperlukan karena fontnya variabel.
 TextStyle communityText(
@@ -222,7 +222,14 @@ class PostCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(post.content, style: communityText(16)),
           ],
-          if (post.hasNews) ...[const SizedBox(height: 12), _news()],
+          if (post.hasNews) ...[
+            const SizedBox(height: 12),
+            NewsPreview(
+              source: post.newsSource,
+              title: post.newsTitle,
+              snippet: post.newsSnippet,
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -280,13 +287,13 @@ class PostCard extends StatelessWidget {
         ExcludeSemantics(
           child: CircleAvatar(
             radius: 22,
-            backgroundColor: post.hasNews ? _newsSoft : csSuccessSoft,
+            backgroundColor: post.hasNews ? newsSoft : csSuccessSoft,
             child: Text(
               initialsOf(post.author),
               style: communityText(
                 14,
                 weight: FontWeight.w700,
-                color: post.hasNews ? _newsStrong : csBrand,
+                color: post.hasNews ? newsStrong : csBrand,
               ),
             ),
           ),
@@ -318,35 +325,50 @@ class PostCard extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _news() => Container(
+/// Kutipan artikel di dalam postingan.
+class NewsPreview extends StatelessWidget {
+  const NewsPreview({
+    super.key,
+    required this.source,
+    required this.title,
+    required this.snippet,
+  });
+
+  final String source;
+  final String title;
+  final String snippet;
+
+  @override
+  Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: _newsSoft,
+      color: newsSoft,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: _newsStrong),
+      border: Border.all(color: newsStrong),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (post.newsSource.isNotEmpty)
+        if (source.isNotEmpty)
           Text(
-            post.newsSource,
+            source,
             style: communityText(
               12,
               weight: FontWeight.w700,
-              color: _newsStrong,
+              color: newsStrong,
             ),
           ),
-        Text(post.newsTitle, style: csHeading(16)),
-        if (post.newsSnippet.isNotEmpty) ...[
+        Text(title, style: csHeading(16)),
+        if (snippet.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            post.newsSnippet,
+            snippet,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: communityText(12, color: _newsStrong),
+            style: communityText(12, color: newsStrong),
           ),
         ],
       ],

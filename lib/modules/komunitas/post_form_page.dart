@@ -5,16 +5,20 @@ import '../shared/cs_theme.dart';
 import 'community_api.dart';
 import 'community_models.dart';
 import 'community_widgets.dart';
+import 'news_widgets.dart';
 
 /// Layar tulis atau edit postingan. Mengembalikan [CommunityPost] dari server
 /// jika berhasil disimpan.
 class PostFormPage extends StatefulWidget {
-  const PostFormPage({super.key, required this.api, this.post});
+  const PostFormPage({super.key, required this.api, this.post, this.article});
 
   final CommunityApi api;
 
   /// Diisi saat mengedit postingan yang sudah ada.
   final CommunityPost? post;
+
+  /// Berita yang sudah dipilih saat membagikan dari "Berita hangat".
+  final NewsArticle? article;
 
   @override
   State<PostFormPage> createState() => _PostFormPageState();
@@ -26,6 +30,7 @@ class _PostFormPageState extends State<PostFormPage> {
 
   late final _content = TextEditingController(text: widget.post?.content);
   late PostCategory _category = widget.post?.category ?? PostCategory.tips;
+  late NewsArticle? _article = widget.article;
   String? _username;
   String? _error;
   bool _sending = false;
@@ -35,12 +40,13 @@ class _PostFormPageState extends State<PostFormPage> {
   /// Postingan berita boleh tanpa caption dan kategorinya terkunci.
   bool get _isNews => widget.post?.hasNews ?? false;
 
-  bool get _canSend => _isNews || _content.text.trim().isNotEmpty;
+  bool get _canSend =>
+      _isNews || _article != null || _content.text.trim().isNotEmpty;
 
   bool get _dirty => _editing
       ? _content.text != widget.post!.content ||
             _category != widget.post!.category
-      : _content.text.trim().isNotEmpty;
+      : _content.text.trim().isNotEmpty || _article != widget.article;
 
   @override
   void initState() {
@@ -78,7 +84,14 @@ class _PostFormPageState extends State<PostFormPage> {
     });
     try {
       final content = _content.text.trim();
-      final post = _editing
+      final article = _article;
+      final post = article != null
+          ? await widget.api.shareNews(
+              url: article.url,
+              content: content,
+              token: token,
+            )
+          : _editing
           ? await widget.api.updatePost(
               widget.post!.id,
               category: _category,
@@ -99,6 +112,15 @@ class _PostFormPageState extends State<PostFormPage> {
         _sending = false;
       });
     }
+  }
+
+  Future<void> _pickNews() async {
+    final article = await showNewsPicker(context, widget.api);
+    if (article == null || !mounted) return;
+    setState(() {
+      _article = article;
+      _error = null;
+    });
   }
 
   Future<void> _confirmDiscard() async {
@@ -175,27 +197,10 @@ class _PostFormPageState extends State<PostFormPage> {
           Wrap(
             spacing: 8,
             children: [
-              // Kategori berita hanya dibuat lewat bagikan berita.
-              for (final category in [PostCategory.tips, PostCategory.diskusi])
-                ChoiceChip(
-                  label: Text(category.label),
-                  selected: category == _category,
-                  onSelected: _sending
-                      ? null
-                      : (_) => setState(() => _category = category),
-                  showCheckmark: false,
-                  labelStyle: communityText(13, weight: FontWeight.w700),
-                  color: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? csLichen
-                        : csSurface,
-                  ),
-                  side: BorderSide(
-                    color: category == _category ? csInk : csBorderDefault,
-                    width: 1.5,
-                  ),
-                  shape: const StadiumBorder(),
-                ),
+              for (final category in PostCategory.values)
+                // Postingan lama tidak bisa diubah menjadi berita.
+                if (!_editing || category != PostCategory.berita)
+                  _categoryChip(category),
             ],
           ),
         const SizedBox(height: 16),
@@ -214,7 +219,7 @@ class _PostFormPageState extends State<PostFormPage> {
           textCapitalization: TextCapitalization.sentences,
           style: communityText(16),
           decoration: InputDecoration(
-            hintText: _isNews
+            hintText: _isNews || _article != null
                 ? 'Tambahkan komentarmu (opsional)'
                 : 'Bagikan tips atau mulai diskusi',
             hintStyle: communityText(16, color: csMuted),
@@ -225,8 +230,87 @@ class _PostFormPageState extends State<PostFormPage> {
             focusedBorder: border(2),
           ),
         ),
+        if (!_editing) ...[const SizedBox(height: 16), ..._attachment()],
       ],
     );
+  }
+
+  /// Chip "Berita" terpilih selama ada berita yang dilampirkan.
+  Widget _categoryChip(PostCategory category) {
+    final isNews = category == PostCategory.berita;
+    final selected = _article != null
+        ? isNews
+        : !isNews && category == _category;
+    return ChoiceChip(
+      label: Text(category.label),
+      selected: selected,
+      onSelected: _sending
+          ? null
+          : (_) {
+              if (isNews) {
+                _pickNews();
+              } else {
+                setState(() {
+                  _category = category;
+                  _article = null;
+                });
+              }
+            },
+      showCheckmark: false,
+      labelStyle: communityText(13, weight: FontWeight.w700),
+      color: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? csLichen : csSurface,
+      ),
+      side: BorderSide(color: selected ? csInk : csBorderDefault, width: 1.5),
+      shape: const StadiumBorder(),
+    );
+  }
+
+  List<Widget> _attachment() {
+    final article = _article;
+    if (article == null) {
+      return [
+        Material(
+          color: newsSoft,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            enabled: !_sending,
+            onTap: _pickNews,
+            leading: const Icon(Icons.newspaper_outlined, color: newsStrong),
+            title: Text(
+              'Lampirkan berita',
+              style: communityText(
+                15,
+                weight: FontWeight.w700,
+                color: newsStrong,
+              ),
+            ),
+            subtitle: Text(
+              'Pilih dari berita GNews terbaru',
+              style: communityText(12, color: newsStrong),
+            ),
+            trailing: const Icon(Icons.chevron_right, color: newsStrong),
+          ),
+        ),
+      ];
+    }
+    return [
+      NewsPreview(
+        source: article.source,
+        title: article.title,
+        snippet: article.snippet,
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: _sending ? null : () => setState(() => _article = null),
+          style: TextButton.styleFrom(foregroundColor: csDanger),
+          child: const Text('Lepas berita'),
+        ),
+      ),
+    ];
   }
 
   Widget _sendBar() => Container(
