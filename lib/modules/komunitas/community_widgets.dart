@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../shared/cs_theme.dart';
 import 'community_models.dart';
 
-const _newsSoft = Color(0xFFD6EAEF);
-const _newsStrong = Color(0xFF0D5267);
+const newsSoft = Color(0xFFD6EAEF);
+const newsStrong = Color(0xFF0D5267);
 
 /// Teks isi dengan Figtree. `fontVariations` diperlukan karena fontnya variabel.
 TextStyle communityText(
@@ -45,6 +45,9 @@ String timeAgo(DateTime time, {DateTime? now}) {
   final local = time.toLocal();
   return '${local.day} ${_months[local.month - 1]} ${local.year}';
 }
+
+String initialsOf(String name) =>
+    name.characters.take(2).toString().toUpperCase();
 
 class CommunityHeader extends StatelessWidget {
   const CommunityHeader({
@@ -181,13 +184,28 @@ class CategoryFilter extends StatelessWidget {
 }
 
 class PostCard extends StatelessWidget {
-  const PostCard({super.key, required this.post, required this.onLike});
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.onLike,
+    this.onMenu,
+    this.onOpen,
+  });
 
   final CommunityPost post;
   final VoidCallback onLike;
 
+  /// Hanya diisi untuk postingan milik sendiri.
+  final VoidCallback? onMenu;
+
+  /// Membuka detail. `null` jika kartu sudah berada di layar detail.
+  final VoidCallback? onOpen;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      GestureDetector(onTap: onOpen, child: _card());
+
+  Widget _card() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -204,16 +222,36 @@ class PostCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(post.content, style: communityText(16)),
           ],
-          if (post.hasNews) ...[const SizedBox(height: 12), _news()],
+          if (post.hasNews) ...[
+            const SizedBox(height: 12),
+            NewsPreview(
+              source: post.newsSource,
+              title: post.newsTitle,
+              snippet: post.newsSnippet,
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
               _likeButton(),
               const SizedBox(width: 12),
-              _count(
-                Icons.chat_bubble_outline,
-                '${post.commentCount} komentar',
-                csMuted,
+              TextButton.icon(
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  foregroundColor: csMuted,
+                  disabledForegroundColor: csMuted,
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                label: Text(
+                  '${post.commentCount} komentar',
+                  style: communityText(
+                    13,
+                    weight: FontWeight.w700,
+                    color: csMuted,
+                  ),
+                ),
               ),
             ],
           ),
@@ -244,19 +282,18 @@ class PostCard extends StatelessWidget {
   }
 
   Widget _author() {
-    final initials = post.author.characters.take(2).toString().toUpperCase();
     return Row(
       children: [
         ExcludeSemantics(
           child: CircleAvatar(
             radius: 22,
-            backgroundColor: post.hasNews ? _newsSoft : csSuccessSoft,
+            backgroundColor: post.hasNews ? newsSoft : csSuccessSoft,
             child: Text(
-              initials,
+              initialsOf(post.author),
               style: communityText(
                 14,
                 weight: FontWeight.w700,
-                color: post.hasNews ? _newsStrong : csBrand,
+                color: post.hasNews ? newsStrong : csBrand,
               ),
             ),
           ),
@@ -273,60 +310,203 @@ class PostCard extends StatelessWidget {
                 style: communityText(15, weight: FontWeight.w700),
               ),
               Text(
-                '${post.category.label} · ${timeAgo(post.createdAt)}',
+                '${post.category.label} · ${timeAgo(post.createdAt)}'
+                '${post.isEdited ? ' · edited' : ''}',
                 style: communityText(12, color: csMuted),
               ),
             ],
           ),
         ),
+        if (onMenu != null)
+          IconButton(
+            tooltip: 'Menu postingan',
+            onPressed: onMenu,
+            icon: const Icon(Icons.more_vert, color: csInk),
+          ),
       ],
     );
   }
+}
 
-  Widget _news() => Container(
+/// Kutipan artikel di dalam postingan.
+class NewsPreview extends StatelessWidget {
+  const NewsPreview({
+    super.key,
+    required this.source,
+    required this.title,
+    required this.snippet,
+  });
+
+  final String source;
+  final String title;
+  final String snippet;
+
+  @override
+  Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: _newsSoft,
+      color: newsSoft,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: _newsStrong),
+      border: Border.all(color: newsStrong),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (post.newsSource.isNotEmpty)
+        if (source.isNotEmpty)
           Text(
-            post.newsSource,
+            source,
             style: communityText(
               12,
               weight: FontWeight.w700,
-              color: _newsStrong,
+              color: newsStrong,
             ),
           ),
-        Text(post.newsTitle, style: csHeading(16)),
-        if (post.newsSnippet.isNotEmpty) ...[
+        Text(title, style: csHeading(16)),
+        if (snippet.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            post.newsSnippet,
+            snippet,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: communityText(12, color: _newsStrong),
+            style: communityText(12, color: newsStrong),
           ),
         ],
       ],
     ),
   );
+}
 
-  Widget _count(IconData icon, String text, Color color) => Row(
-    children: [
-      Icon(icon, size: 18, color: color),
-      const SizedBox(width: 6),
-      Text(
-        text,
-        style: communityText(13, weight: FontWeight.w700, color: color),
+class CommentTile extends StatelessWidget {
+  const CommentTile({super.key, required this.comment, this.onMenu});
+
+  final CommunityComment comment;
+
+  /// Diisi hanya untuk komentar milik pengguna sendiri.
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: csSuccessSoft,
+            child: Text(
+              initialsOf(comment.author),
+              style: communityText(11, weight: FontWeight.w700, color: csBrand),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: csSurface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      comment.author,
+                      style: communityText(13, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      '${timeAgo(comment.createdAt)}'
+                      '${comment.isEdited ? ' · edited' : ''}',
+                      style: communityText(12, color: csMuted),
+                    ),
+                  ],
+                ),
+                Text(comment.content, style: communityText(14)),
+              ],
+            ),
+          ),
+        ),
+        if (onMenu != null)
+          IconButton(
+            tooltip: 'Menu komentar',
+            onPressed: onMenu,
+            icon: const Icon(Icons.more_vert, color: csMuted),
+          ),
+      ],
+    );
+  }
+}
+
+enum OwnerAction { edit, delete }
+
+/// Menu untuk milik sendiri. [noun] misalnya "postingan" atau "komentar".
+Future<OwnerAction?> showOwnerMenu(BuildContext context, String noun) =>
+    showModalBottomSheet<OwnerAction>(
+      context: context,
+      backgroundColor: csSurface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${noun[0].toUpperCase()}${noun.substring(1)}mu',
+              style: csHeading(18),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: csInk),
+              title: Text('Edit $noun', style: communityText(15)),
+              onTap: () => Navigator.pop(context, OwnerAction.edit),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: csDanger),
+              title: Text(
+                'Hapus $noun',
+                style: communityText(15, color: csDanger),
+              ),
+              onTap: () => Navigator.pop(context, OwnerAction.delete),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
-    ],
+    );
+
+/// Dialog konfirmasi untuk tindakan yang membuang data.
+Future<bool> confirmDestructive(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Batal',
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: csSurface,
+      title: Text(title, style: csHeading(20)),
+      content: Text(message, style: communityText(14)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          style: TextButton.styleFrom(foregroundColor: csInk),
+          child: Text(cancelLabel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(foregroundColor: csDanger),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
   );
+  return confirmed == true;
 }
 
 /// Pesan di tengah daftar untuk kondisi kosong atau gagal.
