@@ -58,7 +58,7 @@ class CommunityPost {
 
   bool get hasNews => newsTitle.isNotEmpty;
 
-  CommunityPost withLike({required bool isLiked, required int likeCount}) =>
+  CommunityPost copyWith({bool? isLiked, int? likeCount, int? commentCount}) =>
       CommunityPost(
         id: id,
         author: author,
@@ -70,9 +70,9 @@ class CommunityPost {
         newsSnippet: newsSnippet,
         createdAt: createdAt,
         updatedAt: updatedAt,
-        likeCount: likeCount,
-        commentCount: commentCount,
-        isLiked: isLiked,
+        likeCount: likeCount ?? this.likeCount,
+        commentCount: commentCount ?? this.commentCount,
+        isLiked: isLiked ?? this.isLiked,
       );
 }
 

@@ -6,6 +6,7 @@ import '../shared/cs_theme.dart';
 import 'community_api.dart';
 import 'community_models.dart';
 import 'community_widgets.dart';
+import 'post_detail_page.dart';
 import 'post_form_page.dart';
 
 class KomunitasPage extends StatefulWidget {
@@ -166,21 +167,18 @@ class _KomunitasPageState extends State<KomunitasPage> {
       return;
     }
     if (!_pendingLikes.add(post.id)) return;
-    final liked = !post.isLiked;
-    // Tampilkan hasilnya dulu, batalkan jika server menolak.
-    _showLike(post.id, liked, post.likeCount + (liked ? 1 : -1));
-    try {
-      final result = await _api.setLike(post.id, liked: liked, token: token);
-      if (!mounted || token != AuthSession.token.value) return;
-      _showLike(post.id, result.isLiked, result.likeCount);
-    } on CommunityApiException catch (error) {
-      if (!mounted || token != AuthSession.token.value) return;
-      _showLike(post.id, post.isLiked, post.likeCount);
-      _notify(error.message);
-      await _endExpiredSession(error);
-    } finally {
-      _pendingLikes.remove(post.id);
-    }
+    final error = await _api.toggleLike(
+      post,
+      token: token,
+      onChanged: (isLiked, likeCount) {
+        if (!mounted || token != AuthSession.token.value) return;
+        _showLike(post.id, isLiked, likeCount);
+      },
+    );
+    _pendingLikes.remove(post.id);
+    if (error == null || !mounted || token != AuthSession.token.value) return;
+    _notify(error.message);
+    await _endExpiredSession(error);
   }
 
   void _showLike(String postId, bool isLiked, int likeCount) {
@@ -188,10 +186,28 @@ class _KomunitasPageState extends State<KomunitasPage> {
       _posts = [
         for (final post in _posts)
           post.id == postId
-              ? post.withLike(isLiked: isLiked, likeCount: likeCount)
+              ? post.copyWith(isLiked: isLiked, likeCount: likeCount)
               : post,
       ];
     });
+  }
+
+  void _replacePost(CommunityPost updated) {
+    if (!mounted) return;
+    setState(() {
+      _posts = [
+        for (final post in _posts) post.id == updated.id ? updated : post,
+      ];
+    });
+  }
+
+  void _openDetail(CommunityPost post) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PostDetailPage(api: _api, post: post, onPostChanged: _replacePost),
+      ),
+    );
   }
 
   Future<void> _openPostForm() async {
@@ -381,6 +397,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
           child: PostCard(
             post: post,
             onLike: () => _toggleLike(post),
+            onOpen: () => _openDetail(post),
             onMenu: post.author == _username ? () => _openPostMenu(post) : null,
           ),
         ),

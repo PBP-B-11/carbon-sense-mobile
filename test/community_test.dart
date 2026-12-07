@@ -620,6 +620,103 @@ void main() {
       });
     });
 
+    group('detail', () {
+      Map<String, Object> comment(int id) => {
+        ...commentJson,
+        'id': id,
+        'content': 'Komentar $id',
+      };
+
+      http.Response comments(List<int> ids, {bool hasNext = false}) =>
+          jsonResponse({
+            'next': hasNext ? 'http://example.com/?page=2' : null,
+            'results': [for (final id in ids) comment(id)],
+          });
+
+      Future<void> openDetail(
+        WidgetTester tester,
+        Future<http.Response> Function(http.Request request) respond,
+      ) async {
+        await pumpFeed(tester, (request) async {
+          final path = request.url.path;
+          if (path.endsWith('/profile/')) {
+            return jsonResponse({'username': 'sari'});
+          }
+          if (path.endsWith('/community/posts/')) return page([1]);
+          if (request.method == 'GET' && path.endsWith('/post-1/')) {
+            return jsonResponse(post(1));
+          }
+          return respond(request);
+        });
+        await tester.tap(find.text('1 komentar'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('shows comments oldest first and loads older ones', (
+        tester,
+      ) async {
+        await openDetail(
+          tester,
+          (request) async => request.url.queryParameters['page'] == '1'
+              ? comments([3, 2], hasNext: true)
+              : comments([2, 1]),
+        );
+        double top(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(top('Komentar 2'), lessThan(top('Komentar 3')));
+        expect(
+          find.text('Masuk lewat tab Profil untuk berkomentar.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Lihat komentar sebelumnya'));
+        await tester.pumpAndSettle();
+
+        expect(top('Komentar 1'), lessThan(top('Komentar 2')));
+        expect(find.text('Komentar 2'), findsOneWidget);
+        expect(find.text('Lihat komentar sebelumnya'), findsNothing);
+      });
+
+      testWidgets('keeps the text on cooldown, then sends and updates counts', (
+        tester,
+      ) async {
+        AuthSession.token.value = 'abc';
+        var posts = 0;
+        await openDetail(tester, (request) async {
+          if (request.method == 'GET') return comments([]);
+          posts++;
+          return posts == 1
+              ? jsonResponse({}, 429, {'retry-after': '5'})
+              : jsonResponse(comment(9), 201);
+        });
+        expect(find.text('Belum ada komentar.'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'Komentar 9');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Kirim komentar'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Tunggu 5 detik sebelum mencoba lagi.'),
+          findsOneWidget,
+        );
+        expect(find.widgetWithText(TextField, 'Komentar 9'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Kirim komentar'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(CommentTile, 'Komentar 9'), findsOneWidget);
+        expect(find.text('Komentar (2)'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('2 komentar'), findsOneWidget);
+      });
+
+      testWidgets('a deleted post shows a message', (tester) async {
+        await openDetail(tester, (_) async => jsonResponse({}, 404));
+
+        expect(find.text('Data tidak ditemukan.'), findsOneWidget);
+      });
+    });
+
     testWidgets('a news post without caption shows the article', (
       tester,
     ) async {

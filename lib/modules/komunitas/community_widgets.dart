@@ -46,6 +46,9 @@ String timeAgo(DateTime time, {DateTime? now}) {
   return '${local.day} ${_months[local.month - 1]} ${local.year}';
 }
 
+String initialsOf(String name) =>
+    name.characters.take(2).toString().toUpperCase();
+
 class CommunityHeader extends StatelessWidget {
   const CommunityHeader({
     super.key,
@@ -186,6 +189,7 @@ class PostCard extends StatelessWidget {
     required this.post,
     required this.onLike,
     this.onMenu,
+    this.onOpen,
   });
 
   final CommunityPost post;
@@ -194,8 +198,14 @@ class PostCard extends StatelessWidget {
   /// Hanya diisi untuk postingan milik sendiri.
   final VoidCallback? onMenu;
 
+  /// Membuka detail. `null` jika kartu sudah berada di layar detail.
+  final VoidCallback? onOpen;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      GestureDetector(onTap: onOpen, child: _card());
+
+  Widget _card() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -218,10 +228,23 @@ class PostCard extends StatelessWidget {
             children: [
               _likeButton(),
               const SizedBox(width: 12),
-              _count(
-                Icons.chat_bubble_outline,
-                '${post.commentCount} komentar',
-                csMuted,
+              TextButton.icon(
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  foregroundColor: csMuted,
+                  disabledForegroundColor: csMuted,
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                label: Text(
+                  '${post.commentCount} komentar',
+                  style: communityText(
+                    13,
+                    weight: FontWeight.w700,
+                    color: csMuted,
+                  ),
+                ),
               ),
             ],
           ),
@@ -252,7 +275,6 @@ class PostCard extends StatelessWidget {
   }
 
   Widget _author() {
-    final initials = post.author.characters.take(2).toString().toUpperCase();
     return Row(
       children: [
         ExcludeSemantics(
@@ -260,7 +282,7 @@ class PostCard extends StatelessWidget {
             radius: 22,
             backgroundColor: post.hasNews ? _newsSoft : csSuccessSoft,
             child: Text(
-              initials,
+              initialsOf(post.author),
               style: communityText(
                 14,
                 weight: FontWeight.w700,
@@ -330,17 +352,61 @@ class PostCard extends StatelessWidget {
       ],
     ),
   );
+}
 
-  Widget _count(IconData icon, String text, Color color) => Row(
-    children: [
-      Icon(icon, size: 18, color: color),
-      const SizedBox(width: 6),
-      Text(
-        text,
-        style: communityText(13, weight: FontWeight.w700, color: color),
-      ),
-    ],
-  );
+class CommentTile extends StatelessWidget {
+  const CommentTile({super.key, required this.comment});
+
+  final CommunityComment comment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: csSuccessSoft,
+            child: Text(
+              initialsOf(comment.author),
+              style: communityText(11, weight: FontWeight.w700, color: csBrand),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: csSurface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      comment.author,
+                      style: communityText(13, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      timeAgo(comment.createdAt),
+                      style: communityText(12, color: csMuted),
+                    ),
+                  ],
+                ),
+                Text(comment.content, style: communityText(14)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 enum PostAction { edit, delete }

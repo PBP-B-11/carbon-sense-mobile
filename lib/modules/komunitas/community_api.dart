@@ -90,6 +90,26 @@ class CommunityApi {
     );
   }
 
+  /// Membalik status suka secara optimistis: [onChanged] dipanggil dengan
+  /// tebakan lebih dulu, lalu dengan jawaban server, atau nilai semula jika
+  /// gagal. Mengembalikan error-nya jika gagal.
+  Future<CommunityApiException?> toggleLike(
+    CommunityPost post, {
+    required String token,
+    required void Function(bool isLiked, int likeCount) onChanged,
+  }) async {
+    final liked = !post.isLiked;
+    onChanged(liked, post.likeCount + (liked ? 1 : -1));
+    try {
+      final result = await setLike(post.id, liked: liked, token: token);
+      onChanged(result.isLiked, result.likeCount);
+      return null;
+    } on CommunityApiException catch (error) {
+      onChanged(post.isLiked, post.likeCount);
+      return error;
+    }
+  }
+
   /// Komentar diurutkan server dari yang terbaru.
   Future<CommunityPage<CommunityComment>> fetchComments(
     String postId, {
