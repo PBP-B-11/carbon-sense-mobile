@@ -32,6 +32,9 @@ class _KomunitasPageState extends State<KomunitasPage> {
   String? _error;
   String? _moreError;
 
+  /// Postingan yang permintaan sukanya belum selesai.
+  final _pendingLikes = <String>{};
+
   /// Naik setiap memuat ulang, supaya respons lama yang terlambat diabaikan.
   int _generation = 0;
 
@@ -134,6 +137,47 @@ class _KomunitasPageState extends State<KomunitasPage> {
     }
   }
 
+  Future<void> _toggleLike(CommunityPost post) async {
+    final token = AuthSession.token.value;
+    if (token == null) {
+      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      return;
+    }
+    if (!_pendingLikes.add(post.id)) return;
+    final liked = !post.isLiked;
+    // Tampilkan hasilnya dulu, batalkan jika server menolak.
+    _showLike(post.id, liked, post.likeCount + (liked ? 1 : -1));
+    try {
+      final result = await _api.setLike(post.id, liked: liked, token: token);
+      if (!mounted || token != AuthSession.token.value) return;
+      _showLike(post.id, result.isLiked, result.likeCount);
+    } on CommunityApiException catch (error) {
+      if (!mounted || token != AuthSession.token.value) return;
+      _showLike(post.id, post.isLiked, post.likeCount);
+      _notify(error.message);
+      await _endExpiredSession(error);
+    } finally {
+      _pendingLikes.remove(post.id);
+    }
+  }
+
+  void _showLike(String postId, bool isLiked, int likeCount) {
+    setState(() {
+      _posts = [
+        for (final post in _posts)
+          post.id == postId
+              ? post.withLike(isLiked: isLiked, likeCount: likeCount)
+              : post,
+      ];
+    });
+  }
+
+  void _notify(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// Token kedaluwarsa dihapus; listener lalu memuat ulang feed sebagai tamu.
   Future<bool> _endExpiredSession(CommunityApiException error) async {
     if (error.statusCode != 401 || AuthSession.token.value == null) {
@@ -211,7 +255,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
         Padding(
           key: ValueKey(post.id),
           padding: const EdgeInsets.only(bottom: 16),
-          child: PostCard(post: post),
+          child: PostCard(post: post, onLike: () => _toggleLike(post)),
         ),
       if (_loadingMore) const _Spinner(),
       if (_moreError != null)

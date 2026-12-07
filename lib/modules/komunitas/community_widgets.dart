@@ -181,9 +181,10 @@ class CategoryFilter extends StatelessWidget {
 }
 
 class PostCard extends StatelessWidget {
-  const PostCard({super.key, required this.post});
+  const PostCard({super.key, required this.post, required this.onLike});
 
   final CommunityPost post;
+  final VoidCallback onLike;
 
   @override
   Widget build(BuildContext context) {
@@ -207,22 +208,37 @@ class PostCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              _count(
-                post.isLiked ? Icons.eco : Icons.eco_outlined,
-                '${post.likeCount}',
-                '${post.likeCount} suka',
-                post.isLiked ? csBrand : csMuted,
-              ),
-              const SizedBox(width: 20),
+              _likeButton(),
+              const SizedBox(width: 12),
               _count(
                 Icons.chat_bubble_outline,
-                '${post.commentCount} komentar',
                 '${post.commentCount} komentar',
                 csMuted,
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _likeButton() {
+    final color = post.isLiked ? csBrand : csMuted;
+    return Tooltip(
+      message: post.isLiked ? 'Batal suka' : 'Suka',
+      child: TextButton.icon(
+        onPressed: onLike,
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        icon: Icon(post.isLiked ? Icons.eco : Icons.eco_outlined, size: 18),
+        label: Text(
+          '${post.likeCount}',
+          semanticsLabel: '${post.likeCount} suka',
+          style: communityText(13, weight: FontWeight.w700, color: color),
+        ),
       ),
     );
   }
@@ -301,21 +317,16 @@ class PostCard extends StatelessWidget {
     ),
   );
 
-  Widget _count(IconData icon, String text, String label, Color color) =>
-      Semantics(
-        label: label,
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-            Text(
-              text,
-              style: communityText(13, weight: FontWeight.w700, color: color),
-            ),
-          ],
-        ),
-      );
+  Widget _count(IconData icon, String text, Color color) => Row(
+    children: [
+      Icon(icon, size: 18, color: color),
+      const SizedBox(width: 6),
+      Text(
+        text,
+        style: communityText(13, weight: FontWeight.w700, color: color),
+      ),
+    ],
+  );
 }
 
 /// Pesan di tengah daftar untuk kondisi kosong atau gagal.

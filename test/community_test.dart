@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/modules/komunitas/community_api.dart';
@@ -349,6 +350,70 @@ void main() {
         {'page': '1', 'category': 'diskusi'},
         {'page': '1'},
       ]);
+    });
+
+    testWidgets('guests are asked to sign in before liking', (tester) async {
+      final methods = <String>[];
+      await pumpFeed(tester, (request) async {
+        methods.add(request.method);
+        return page([1]);
+      });
+
+      await tester.tap(find.byTooltip('Batal suka'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Silakan masuk di tab Profil terlebih dahulu.'),
+        findsOneWidget,
+      );
+      expect(methods, ['GET']);
+    });
+
+    testWidgets('like shows at once, ignores repeat taps, and reverts', (
+      tester,
+    ) async {
+      AuthSession.token.value = 'abc';
+      final response = Completer<http.Response>();
+      final methods = <String>[];
+      await pumpFeed(tester, (request) async {
+        methods.add(request.method);
+        return request.method == 'GET' ? page([1]) : response.future;
+      });
+      expect(find.text('3'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Batal suka'));
+      await tester.pump();
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(find.byTooltip('Suka'));
+      await tester.pump();
+
+      response.complete(jsonResponse({}, 500));
+      await tester.pumpAndSettle();
+
+      expect(methods, ['GET', 'DELETE']);
+      expect(find.text('3'), findsOneWidget);
+      expect(
+        find.text('Server sedang tidak tersedia. Coba lagi.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a successful like uses the count from the server', (
+      tester,
+    ) async {
+      AuthSession.token.value = 'abc';
+      await pumpFeed(
+        tester,
+        (request) async => request.method == 'GET'
+            ? page([1])
+            : jsonResponse({'liked': false, 'count': 9}),
+      );
+
+      await tester.tap(find.byTooltip('Batal suka'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('9'), findsOneWidget);
+      expect(find.byTooltip('Suka'), findsOneWidget);
     });
 
     testWidgets('a news post without caption shows the article', (

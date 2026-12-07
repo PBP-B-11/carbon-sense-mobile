@@ -57,6 +57,23 @@ class CommunityPost {
   final bool isLiked;
 
   bool get hasNews => newsTitle.isNotEmpty;
+
+  CommunityPost withLike({required bool isLiked, required int likeCount}) =>
+      CommunityPost(
+        id: id,
+        author: author,
+        category: category,
+        content: content,
+        newsTitle: newsTitle,
+        newsSource: newsSource,
+        newsUrl: newsUrl,
+        newsSnippet: newsSnippet,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        likeCount: likeCount,
+        commentCount: commentCount,
+        isLiked: isLiked,
+      );
 }
 
 class CommunityComment {
