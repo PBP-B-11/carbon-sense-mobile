@@ -64,9 +64,14 @@ class _NavigationShell extends StatefulWidget {
 }
 
 class _NavigationShellState extends State<_NavigationShell> {
-  late final _pages = [
+  late final List<Widget> _pages = [
     BerandaPage(client: widget.client),
-    const TrackerPage(),
+    TrackerPage(
+      client: widget.client,
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
+    ),
     ProfilPage(
       client: widget.client,
       onHome: () => setState(() => _selectedIndex = 0),
@@ -87,10 +92,12 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isProfile = _pages[_selectedIndex] is ProfilPage;
+    // Profil dan Tracker memakai header dan navigasi pil dari design system.
+    final page = _pages[_selectedIndex];
+    final usesPillNavigation = page is ProfilPage || page is TrackerPage;
 
     return Scaffold(
-      appBar: isProfile
+      appBar: usesPillNavigation
           ? null
           : AppBar(
               title: const Row(
@@ -102,7 +109,7 @@ class _NavigationShellState extends State<_NavigationShell> {
               ),
             ),
       body: IndexedStack(index: _selectedIndex, children: _pages),
-      bottomNavigationBar: isProfile
+      bottomNavigationBar: usesPillNavigation
           ? _profileNavigation()
           : NavigationBar(
               selectedIndex: _selectedIndex,

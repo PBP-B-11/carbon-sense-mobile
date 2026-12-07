@@ -51,6 +51,34 @@ void main() {
           accountRequests++;
           expect(authorization, 'Token token-rani');
           return http.Response(jsonEncode({'username': 'rani'}), 200);
+        case ('GET', '/api/v1/tracker/dashboard/'):
+          expect(authorization, 'Token token-rani');
+          return http.Response(
+            jsonEncode({
+              'total_emissions': 0,
+              'today_emissions': 0,
+              'week_emissions': 0,
+              'average_daily_emissions': 0,
+              'period': 'month',
+              'period_label': 'Bulan ini',
+              'period_emissions': 0,
+              'category_breakdown': [],
+              'top_category': null,
+              'daily_chart': [],
+            }),
+            200,
+          );
+        case ('GET', '/api/v1/tracker/activities/'):
+          expect(authorization, 'Token token-rani');
+          return http.Response(
+            jsonEncode({
+              'count': 0,
+              'next': null,
+              'previous': null,
+              'results': [],
+            }),
+            200,
+          );
         case ('POST', '/api/v1/auth/logout/'):
           accountRequests++;
           expect(authorization, 'Token token-rani');
@@ -66,7 +94,7 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
 
     const destinations = [
-      ('Tracker', 'Carbon Tracker'),
+      ('Tracker', 'Dashboard emisi'),
       ('Challenges', 'Eco-Challenges'),
       ('Komunitas', 'Green Community'),
       ('Beranda', 'Jejak karbonmu'),
