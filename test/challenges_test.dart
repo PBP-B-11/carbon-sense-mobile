@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/modules/challenges/challenges_page.dart';
+import 'package:carbon_sense_mobile/modules/challenges/challenges_widgets.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +99,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Eco-Challenges'), findsOneWidget);
+      expect(find.text('Tantangan hijau'), findsOneWidget);
+      expect(find.text('Modul 3, Eco-Challenges'), findsOneWidget);
       expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
       expect(find.text('Komuter Hijau'), findsOneWidget);
 
@@ -239,7 +241,7 @@ void main() {
       await tester.tap(find.text('Ikuti Tantangan'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Tantangan Aktif'), findsOneWidget);
+      expect(find.byType(ActiveChallengeCard), findsOneWidget);
       expect(find.text('0 dari 7 hari'), findsOneWidget);
 
       // Check-in from C1 active card
@@ -254,10 +256,14 @@ void main() {
       expect(find.text('1 dari 7 hari'), findsOneWidget);
       expect(find.text('Sudah check-in hari ini'), findsOneWidget);
 
-      // Leave from C1 active card
-      await tester.ensureVisible(find.byTooltip('Berhenti'));
+      // Leave from the C2 detail bottom bar
+      await tester.ensureVisible(find.byType(ActiveChallengeCard));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Berhenti'));
+      await tester.tap(find.byType(ActiveChallengeCard));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail tantangan'), findsOneWidget);
+      expect(find.text('Sen'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Berhenti'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Berhenti'));
       await tester.pumpAndSettle();

@@ -152,14 +152,6 @@ class _ChallengesPageState extends State<ChallengesPage> {
     );
   });
 
-  Future<void> _confirmLeave(ActiveChallengeProgress active) async {
-    if (!await confirmLeaveChallenge(context, active.title)) return;
-    await _runAction((token) async {
-      final message = await _api.leaveChallenge(active.challengeId, token);
-      _notify(message);
-    });
-  }
-
   Future<void> _openDetail(ChallengeItem item) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -196,224 +188,311 @@ class _ChallengesPageState extends State<ChallengesPage> {
     final active = _progress?.active;
     final canJoinNew = isLoggedIn && active == null;
 
-    return RefreshIndicator(
-      onRefresh: _loadAll,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        children: [
-          Text('Eco-Challenges', style: csHeading(28)),
-          const SizedBox(height: 4),
-          const Text(
-            'Pilih tantangan, catat progres harian, dan kumpulkan lencana.',
-            style: TextStyle(fontSize: 14, color: csMuted),
-          ),
-          const SizedBox(height: 16),
-          if (!isLoggedIn)
-            _GuestBanner()
-          else ...[
-            if (_progress != null) ...[
-              ChallengeSummaryRow(stats: _progress!.stats),
-              const SizedBox(height: 20),
-            ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Tantangan saya', style: csHeading(20)),
-                Text(
-                  active == null ? '0 aktif' : '1 aktif',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: csBrand,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (active == null)
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: csSurface,
-                  borderRadius: csCardRadius,
-                  border: Border.all(color: csBorderSubtle),
-                ),
-                child: const Text(
-                  'Belum ada tantangan aktif. Pilih tantangan di bawah untuk mulai!',
-                  style: TextStyle(color: csMuted),
-                ),
-              )
-            else
-              ActiveChallengeCard(
-                active: active,
-                streakAtRisk: _progress?.streakAtRisk ?? false,
-                busy: _busy,
-                onCheckIn: () => _checkIn(active.challengeId),
-                onLeave: () => _confirmLeave(active),
-                onTap: () {
-                  final match = _challenges.where(
-                    (c) => c.id == active.challengeId,
-                  );
-                  if (match.isNotEmpty) _openDetail(match.first);
-                },
+    return Stack(
+      children: [
+        // Dekorasi lingkaran di pojok kanan atas (Figma C1).
+        Positioned(
+          top: -130,
+          right: -110,
+          child: IgnorePointer(
+            child: Container(
+              width: 320,
+              height: 320,
+              decoration: const BoxDecoration(
+                color: csWarningSoft,
+                shape: BoxShape.circle,
               ),
-          ],
-          if (_badges.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            BadgesPreviewCard(badges: _badges, onSeeAll: _openBadges),
-          ],
-          const SizedBox(height: 22),
-          Text('Tantangan tersedia', style: csHeading(20)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _loadAll(),
-                  decoration: InputDecoration(
-                    hintText: 'Cari tantangan...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
+            ),
+          ),
+        ),
+        SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: _loadAll,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              children: [
+                _Header(onBadges: _openBadges),
+                const SizedBox(height: 16),
+                if (!isLoggedIn)
+                  _GuestBanner()
+                else ...[
+                  if (_progress != null) ...[
+                    ChallengeSummaryRow(stats: _progress!.stats),
+                    const SizedBox(height: 20),
+                  ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Tantangan saya', style: csHeading(20)),
+                      Text(
+                        active == null ? '0 aktif' : '1 aktif',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: csBrand,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (active == null)
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: csSurface,
+                        borderRadius: csCardRadius,
+                        border: Border.all(color: csBorderSubtle),
+                      ),
+                      child: const Text(
+                        'Belum ada tantangan aktif. Pilih tantangan di bawah untuk mulai!',
+                        style: TextStyle(color: csMuted),
+                      ),
+                    )
+                  else
+                    ActiveChallengeCard(
+                      active: active,
+                      item: _challenges
+                          .where((c) => c.id == active.challengeId)
+                          .firstOrNull,
+                      streakAtRisk: _progress?.streakAtRisk ?? false,
+                      busy: _busy,
+                      onCheckIn: () => _checkIn(active.challengeId),
+                      onTap: () {
+                        final match = _challenges.where(
+                          (c) => c.id == active.challengeId,
+                        );
+                        if (match.isNotEmpty) _openDetail(match.first);
+                      },
+                    ),
+                ],
+                if (_badges.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  BadgesPreviewCard(badges: _badges, onSeeAll: _openBadges),
+                ],
+                const SizedBox(height: 22),
+                Text('Tantangan tersedia', style: csHeading(20)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _loadAll(),
+                        decoration: InputDecoration(
+                          hintText: 'Cari tantangan...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _loadAll();
+                                  },
+                                ),
+                          filled: true,
+                          fillColor: csSurface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: csBorderDefault,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(color: csBorderSubtle),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<String>(
+                      tooltip: 'Urutkan',
+                      initialValue: _sort,
+                      onSelected: (value) {
+                        setState(() => _sort = value);
+                        _loadAll();
+                      },
+                      itemBuilder: (_) => [
+                        for (final (value, label) in _sorts)
+                          PopupMenuItem(value: value, child: Text(label)),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: csSurface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: csBorderSubtle),
+                        ),
+                        child: const Icon(Icons.sort, color: csInk),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (value, label) in _categories)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(
+                              label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: _category == value ? csOnDark : csInk,
+                              ),
+                            ),
+                            selected: _category == value,
+                            selectedColor: csInk,
+                            backgroundColor: csSurface,
+                            showCheckmark: false,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: BorderSide(
+                                color: _category == value
+                                    ? csInk
+                                    : csBorderDefault,
+                                width: 1.5,
+                              ),
+                            ),
+                            onSelected: (_) {
+                              setState(() => _category = value);
                               _loadAll();
                             },
                           ),
-                    filled: true,
-                    fillColor: csSurface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: csBorderDefault),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: csBorderSubtle),
-                    ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                tooltip: 'Urutkan',
-                initialValue: _sort,
-                onSelected: (value) {
-                  setState(() => _sort = value);
-                  _loadAll();
-                },
-                itemBuilder: (_) => [
-                  for (final (value, label) in _sorts)
-                    PopupMenuItem(value: value, child: Text(label)),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: csSurface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: csBorderSubtle),
-                  ),
-                  child: const Icon(Icons.sort, color: csInk),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final (value, label) in _categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: _category == value ? csOnDark : csInk,
-                        ),
-                      ),
-                      selected: _category == value,
-                      selectedColor: csInk,
-                      backgroundColor: csSurface,
-                      showCheckmark: false,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        side: BorderSide(
-                          color: _category == value ? csInk : csBorderDefault,
-                          width: 1.5,
-                        ),
-                      ),
-                      onSelected: (_) {
-                        setState(() => _category = value);
-                        _loadAll();
-                      },
+                const SizedBox(height: 14),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_error != null)
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: csSurface,
+                      borderRadius: csCardRadius,
+                      border: Border.all(color: csBorderSubtle),
                     ),
-                  ),
+                    child: Column(
+                      children: [
+                        Text(_error!, style: const TextStyle(color: csMuted)),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: _loadAll,
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_challenges.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: csSurface,
+                      borderRadius: csCardRadius,
+                      border: Border.all(color: csBorderSubtle),
+                    ),
+                    child: const Center(
+                      child: Text(
+                        'Tidak ada tantangan yang sesuai.',
+                        style: TextStyle(color: csMuted),
+                      ),
+                    ),
+                  )
+                else
+                  for (final item in _challenges) ...[
+                    ChallengeTile(
+                      item: item,
+                      busy: _busy,
+                      canJoin: canJoinNew,
+                      onTap: () => _openDetail(item),
+                      onJoin: () => _join(item),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_error != null)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: csSurface,
-                borderRadius: csCardRadius,
-                border: Border.all(color: csBorderSubtle),
-              ),
-              child: Column(
-                children: [
-                  Text(_error!, style: const TextStyle(color: csMuted)),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: _loadAll,
-                    child: const Text('Coba lagi'),
-                  ),
-                ],
-              ),
-            )
-          else if (_challenges.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: csSurface,
-                borderRadius: csCardRadius,
-                border: Border.all(color: csBorderSubtle),
-              ),
-              child: const Center(
-                child: Text(
-                  'Tidak ada tantangan yang sesuai.',
-                  style: TextStyle(color: csMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.onBadges});
+
+  final VoidCallback onBadges;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Modul 3, Eco-Challenges',
+                style: TextStyle(
+                  fontFamily: 'Fraunces',
+                  fontSize: 15,
+                  fontStyle: FontStyle.italic,
+                  color: csBrand,
                 ),
               ),
-            )
-          else
-            for (final item in _challenges) ...[
-              ChallengeTile(
-                item: item,
-                busy: _busy,
-                canJoin: canJoinNew,
-                onTap: () => _openDetail(item),
-                onJoin: () => _join(item),
+              const SizedBox(height: 6),
+              Semantics(
+                header: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Tantangan hijau', style: csHeading(36)),
+                ),
               ),
-              const SizedBox(height: 12),
             ],
-        ],
-      ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Tooltip(
+            message: 'Lencana',
+            child: InkWell(
+              onTap: onBadges,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: csSurface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: csInk, width: 2),
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_outlined,
+                  color: csInk,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
