@@ -69,6 +69,30 @@ String formatQuantity(double quantity) =>
 String formatShortDate(DateTime date) =>
     '${date.day} ${_months[date.month - 1]}';
 
+const _weekdays = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+
+/// Judul kelompok riwayat: "Hari ini · 7 Des", "Kemarin · 6 Des",
+/// atau "Sabtu · 5 Des". Tahun ditambahkan bila berbeda dari [today].
+String formatDayHeading(DateTime date, DateTime today) {
+  final day = DateUtils.dateOnly(date);
+  final now = DateUtils.dateOnly(today);
+  final name = switch (now.difference(day).inDays) {
+    0 => 'Hari ini',
+    1 => 'Kemarin',
+    _ => _weekdays[day.weekday - 1],
+  };
+  final year = day.year == now.year ? '' : ' ${day.year}';
+  return '$name · ${formatShortDate(day)}$year';
+}
+
 /// Kategori tampilan. Ayam dan sapi sama-sama masuk Makanan.
 enum ActivityCategory {
   transport('Transportasi', Icons.directions_car_outlined, Color(0xFFDCEBF2)),

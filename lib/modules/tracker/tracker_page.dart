@@ -10,6 +10,7 @@ import '../profil/profile_auth_page.dart';
 import 'tracker_api.dart';
 import 'tracker_dashboard.dart';
 import 'tracker_form.dart';
+import 'tracker_history.dart';
 import 'tracker_models.dart';
 import 'tracker_style.dart';
 import 'tracker_widgets.dart';
@@ -121,6 +122,11 @@ class _TrackerPageState extends State<TrackerPage> {
         onUndo: editing == null ? () => _undoCreate(saved) : null,
       ),
     );
+  }
+
+  Future<void> _openHistory() async {
+    final changed = await showTrackerHistory(context, _api);
+    if (changed && mounted) unawaited(_load());
   }
 
   // Urungkan aktivitas baru dengan menghapusnya lagi.
@@ -284,6 +290,7 @@ class _TrackerPageState extends State<TrackerPage> {
         TrackerRecentActivities(
           activities: _recent,
           onActivityTap: _editActivity,
+          onSeeAll: _openHistory,
         ),
         const SizedBox(height: 18),
         const TrackerSourceNote(),

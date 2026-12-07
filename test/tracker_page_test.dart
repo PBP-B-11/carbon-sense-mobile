@@ -275,4 +275,16 @@ void main() {
     expect(find.text('Perubahan disimpan'), findsOneWidget);
     expect(find.text('Urungkan'), findsNothing);
   });
+
+  testWidgets('Lihat semua opens the full history', (tester) async {
+    AppSession.token.value = 'abc123';
+    await pumpTracker(tester);
+
+    await tester.scrollUntilVisible(find.text('Lihat semua'), 200);
+    await tester.tap(find.text('Lihat semua'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Riwayat aktivitas'), findsOneWidget);
+    expect(requests.last.url.queryParameters, {'page': '1'});
+  });
 }
