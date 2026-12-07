@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -93,7 +95,50 @@ class _TrackerPageState extends State<TrackerPage> {
 
   Future<void> _openSheet([
     ActivityType initialType = ActivityType.carTravel,
-  ]) => showActivitySheet(context, api: _api, initialType: initialType);
+  ]) => _runSheet(initialType: initialType);
+
+  Future<void> _editActivity(Activity activity) => _runSheet(editing: activity);
+
+  Future<void> _runSheet({
+    ActivityType initialType = ActivityType.carTravel,
+    Activity? editing,
+  }) async {
+    final saved = await showActivitySheet(
+      context,
+      api: _api,
+      initialType: initialType,
+      editing: editing,
+    );
+    if (saved == null || !mounted) return;
+    unawaited(_load());
+    final detail =
+        '${saved.type.describe(saved.quantity)} · '
+        '${formatKg(saved.emissionKg)} kg CO₂e';
+    _showSnackBar(
+      trackerSnackBar(
+        title: editing == null ? 'Aktivitas tersimpan' : 'Perubahan disimpan',
+        detail: detail,
+        onUndo: editing == null ? () => _undoCreate(saved) : null,
+      ),
+    );
+  }
+
+  // Urungkan aktivitas baru dengan menghapusnya lagi.
+  Future<void> _undoCreate(Activity activity) async {
+    try {
+      await _api.delete(activity.id);
+      if (mounted) unawaited(_load());
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  void _showSnackBar(SnackBar snackBar) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(snackBar);
+  }
 
   Future<void> _signIn() async {
     final token = await Navigator.of(context).push(
@@ -236,7 +281,10 @@ class _TrackerPageState extends State<TrackerPage> {
         const SizedBox(height: 18),
         TrackerCategoryBreakdown(dashboard: dashboard),
         const SizedBox(height: 26),
-        TrackerRecentActivities(activities: _recent),
+        TrackerRecentActivities(
+          activities: _recent,
+          onActivityTap: _editActivity,
+        ),
         const SizedBox(height: 18),
         const TrackerSourceNote(),
       ],

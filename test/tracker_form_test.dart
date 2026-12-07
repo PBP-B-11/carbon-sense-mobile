@@ -11,6 +11,23 @@ import 'package:http/testing.dart';
 
 late List<http.Request> requests;
 late http.Response Function(http.Request) reply;
+Activity? sheetResult;
+
+Map<String, Object> savedJson({String quantity = '15.00'}) => {
+  'id': 9,
+  'activity_type': 'car_travel',
+  'description': 'Ke kampus',
+  'quantity': quantity,
+  'emission_kg': '2.7800',
+  'date': '2026-12-05',
+};
+
+// Server palsu: estimasi, simpan baru, dan ubah dibalas sesuai path.
+http.Response fakeServer(http.Request request) => switch (request.url.path) {
+  '/api/v1/tracker/estimate/' => estimateOf(3.2),
+  '/api/v1/tracker/activities/' => jsonResponse(savedJson(), 201),
+  _ => jsonResponse(savedJson(quantity: '20.00')),
+};
 
 http.Response jsonResponse(Object data, [int status = 200]) => http.Response(
   jsonEncode(data),
@@ -25,7 +42,9 @@ http.Response estimateOf(double kg) => jsonResponse({
 Future<void> openSheet(
   WidgetTester tester, {
   ActivityType initialType = ActivityType.carTravel,
+  Activity? editing,
 }) async {
+  sheetResult = null;
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -33,9 +52,10 @@ Future<void> openSheet(
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showActivitySheet(
+            onPressed: () async => sheetResult = await showActivitySheet(
               context,
               initialType: initialType,
+              editing: editing,
               api: TrackerApi(
                 ApiClient(
                   MockClient((request) async {
@@ -204,5 +224,95 @@ void main() {
 
     expect(requests, isEmpty);
     expect(find.text('Isi jumlah untuk melihat perkiraan.'), findsOneWidget);
+  });
+
+  testWidgets('saving a new activity sends it and returns the result', (
+    tester,
+  ) async {
+    reply = fakeServer;
+    await openSheet(tester);
+
+    await tester.enterText(quantityField(), '15');
+    await tester.enterText(find.byType(TextFormField).last, ' Ke kampus ');
+    await tester.tap(find.text('Simpan aktivitas'));
+    await tester.pumpAndSettle();
+
+    final save = requests.singleWhere(
+      (r) => r.method == 'POST' && r.url.path == '/api/v1/tracker/activities/',
+    );
+    expect(jsonDecode(save.body), {
+      'activity_type': 'car_travel',
+      'quantity': '15.00',
+      'date': formatApiDate(DateUtils.dateOnly(DateTime.now())),
+      'description': 'Ke kampus',
+    });
+    expect(find.text('Catat aktivitas'), findsNothing);
+    expect(sheetResult?.id, 9);
+  });
+
+  testWidgets('an empty form is not sent', (tester) async {
+    reply = fakeServer;
+    await openSheet(tester);
+
+    await tester.tap(find.text('Simpan aktivitas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Isi jumlahnya dulu.'), findsOneWidget);
+    expect(requests, isEmpty);
+    expect(find.text('Catat aktivitas'), findsOneWidget);
+  });
+
+  testWidgets('editing pre-fills the activity and saves with PUT', (
+    tester,
+  ) async {
+    reply = fakeServer;
+    await openSheet(
+      tester,
+      editing: Activity(
+        id: 9,
+        type: ActivityType.carTravel,
+        quantity: 12.5,
+        emissionKg: 2.3,
+        date: DateTime(2026, 12, 1),
+        description: 'Ke kampus',
+      ),
+    );
+
+    expect(find.text('Ubah aktivitas'), findsOneWidget);
+    expect(find.text('12,5'), findsOneWidget);
+    expect(find.text('Ke kampus'), findsOneWidget);
+    expect(find.text('1 Des 2026'), findsOneWidget);
+    // Emisi tersimpan tampil tanpa meminta perkiraan baru.
+    expect(find.text('2,3 kg CO₂e'), findsOneWidget);
+    expect(requests, isEmpty);
+
+    await tester.enterText(quantityField(), '20');
+    await tester.tap(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
+
+    final save = requests.singleWhere((r) => r.method == 'PUT');
+    expect(save.url.path, '/api/v1/tracker/activities/9/');
+    expect(jsonDecode(save.body), containsPair('date', '2026-12-01'));
+    expect(jsonDecode(save.body), containsPair('quantity', '20.00'));
+    expect(sheetResult?.quantity, 20);
+  });
+
+  testWidgets('a failed save keeps the sheet open with the message', (
+    tester,
+  ) async {
+    reply = (request) => request.url.path == '/api/v1/tracker/estimate/'
+        ? estimateOf(3.2)
+        : jsonResponse({
+            '__all__': ['Gagal menghitung emisi. Coba lagi.'],
+          }, 400);
+    await openSheet(tester);
+
+    await tester.enterText(quantityField(), '15');
+    await tester.tap(find.text('Simpan aktivitas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Catat aktivitas'), findsOneWidget);
+    expect(find.text('Gagal menghitung emisi. Coba lagi.'), findsOneWidget);
+    expect(sheetResult, isNull);
   });
 }

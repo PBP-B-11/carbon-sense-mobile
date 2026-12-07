@@ -11,12 +11,15 @@ import 'tracker_widgets.dart';
 
 const _danger = Color(0xFFA9231D);
 
-/// Membuka sheet "Catat aktivitas".
-Future<void> showActivitySheet(
+/// Membuka sheet "Catat aktivitas", atau "Ubah aktivitas" jika [editing] diisi.
+///
+/// Mengembalikan aktivitas yang tersimpan, atau `null` jika sheet ditutup.
+Future<Activity?> showActivitySheet(
   BuildContext context, {
   required TrackerApi api,
   ActivityType initialType = ActivityType.carTravel,
-}) => showModalBottomSheet<void>(
+  Activity? editing,
+}) => showModalBottomSheet<Activity>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -25,7 +28,8 @@ Future<void> showActivitySheet(
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
   ),
-  builder: (_) => ActivitySheet(api: api, initialType: initialType),
+  builder: (_) =>
+      ActivitySheet(api: api, initialType: initialType, editing: editing),
 );
 
 /// Ubah teks seperti "12,5" atau "12.5" menjadi angka, atau `null` jika salah.
@@ -61,10 +65,14 @@ class ActivitySheet extends StatefulWidget {
     super.key,
     required this.api,
     this.initialType = ActivityType.carTravel,
+    this.editing,
   });
 
   final TrackerApi api;
   final ActivityType initialType;
+
+  /// Aktivitas yang sedang diubah; `null` untuk aktivitas baru.
+  final Activity? editing;
 
   @override
   State<ActivitySheet> createState() => _ActivitySheetState();
@@ -72,16 +80,25 @@ class ActivitySheet extends StatefulWidget {
 
 class _ActivitySheetState extends State<ActivitySheet> {
   final _form = GlobalKey<FormState>();
-  final _quantity = TextEditingController();
-  final _note = TextEditingController();
-  late ActivityType _type = widget.initialType;
-  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  late final _quantity = TextEditingController(
+    text: switch (widget.editing) {
+      final editing? => formatQuantity(editing.quantity),
+      null => '',
+    },
+  );
+  late final _note = TextEditingController(text: widget.editing?.description);
+  late ActivityType _type = widget.editing?.type ?? widget.initialType;
+  late DateTime _date =
+      widget.editing?.date ?? DateUtils.dateOnly(DateTime.now());
+  bool _saving = false;
+  String? _saveError;
 
   // Perkiraan emisi diminta setelah pengguna berhenti mengetik sebentar.
   static const _estimateDelay = Duration(milliseconds: 500);
   Timer? _estimateTimer;
   int _estimateId = 0;
-  double? _estimate;
+  // Saat mengubah, emisi tersimpan tampil sampai isian diganti.
+  late double? _estimate = widget.editing?.emissionKg;
   bool _estimating = false;
   String? _estimateError;
 
@@ -101,6 +118,38 @@ class _ActivitySheetState extends State<ActivitySheet> {
       _quantity.clear();
     });
     _scheduleEstimate();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final input = ActivityInput(
+      type: _type,
+      quantity: parseQuantity(_quantity.text)!,
+      date: _date,
+      description: _note.text,
+    );
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      final editing = widget.editing;
+      final saved = editing == null
+          ? await widget.api.create(input)
+          : await widget.api.update(editing.id, input);
+      if (mounted) Navigator.of(context).pop(saved);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      // Sesi berakhir: tutup sheet, halaman Tracker meminta masuk lagi.
+      if (error.statusCode == 401) {
+        Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        _saving = false;
+        _saveError = error.message;
+      });
+    }
   }
 
   void _selectType(ActivityType type) {
@@ -163,7 +212,9 @@ class _ActivitySheetState extends State<ActivitySheet> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(today.year - 1, 1, 1),
+      firstDate: _date.isBefore(DateTime(today.year - 1))
+          ? _date
+          : DateTime(today.year - 1),
       lastDate: today,
       helpText: 'Tanggal aktivitas',
       cancelText: 'Batal',
@@ -197,7 +248,9 @@ class _ActivitySheetState extends State<ActivitySheet> {
                       child: Semantics(
                         header: true,
                         child: Text(
-                          'Catat aktivitas',
+                          widget.editing == null
+                              ? 'Catat aktivitas'
+                              : 'Ubah aktivitas',
                           style: trackerHeading(24),
                         ),
                       ),
@@ -315,11 +368,26 @@ class _ActivitySheetState extends State<ActivitySheet> {
                   estimating: _estimating,
                   error: _estimateError,
                 ),
+                if (_saveError case final error?) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: _danger,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
-                const TrackerPrimaryButton(
-                  label: 'Simpan aktivitas',
+                TrackerPrimaryButton(
+                  label: _saving
+                      ? 'Menyimpan…'
+                      : widget.editing == null
+                      ? 'Simpan aktivitas'
+                      : 'Simpan perubahan',
                   expand: true,
-                  onPressed: null,
+                  onPressed: _saving ? null : _save,
                 ),
               ],
             ),

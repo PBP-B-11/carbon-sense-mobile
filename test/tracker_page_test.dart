@@ -212,4 +212,67 @@ void main() {
     expect(find.text('Catat aktivitas'), findsOneWidget);
     expect(find.text('Pemakaian listrik'), findsOneWidget);
   });
+
+  testWidgets('saving refreshes the dashboard and can be undone', (
+    tester,
+  ) async {
+    AppSession.token.value = 'abc123';
+    final base = server();
+    reply = (request) => switch ((request.method, request.url.path)) {
+      ('POST', '/api/v1/tracker/estimate/') => jsonResponse({
+        'estimate': {'co2e': 2.78},
+      }),
+      ('POST', '/api/v1/tracker/activities/') => jsonResponse(activity(4), 201),
+      ('DELETE', _) => http.Response('', 204),
+      _ => base(request),
+    };
+    await pumpTracker(tester);
+
+    await tester.tap(find.text('Tambah aktivitas'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '4');
+    await tester.tap(find.text('Simpan aktivitas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aktivitas tersimpan'), findsOneWidget);
+    expect(find.text('Naik mobil 4 km · 1,5 kg CO₂e'), findsOneWidget);
+    final loadsAfterSave = requests
+        .where((r) => r.url.path == '/api/v1/tracker/dashboard/')
+        .length;
+    expect(loadsAfterSave, 2);
+
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      requests.map((r) => '${r.method} ${r.url.path}'),
+      contains('DELETE /api/v1/tracker/activities/4/'),
+    );
+    expect(
+      requests.where((r) => r.url.path == '/api/v1/tracker/dashboard/'),
+      hasLength(3),
+    );
+  });
+
+  testWidgets('tapping a recent activity opens it for editing', (tester) async {
+    AppSession.token.value = 'abc123';
+    final base = server();
+    reply = (request) =>
+        request.method == 'PUT' ? jsonResponse(activity(1)) : base(request);
+    await pumpTracker(tester);
+
+    await tester.tap(find.text('Naik mobil 1 km'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah aktivitas'), findsOneWidget);
+
+    await tester.tap(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      requests.map((r) => '${r.method} ${r.url.path}'),
+      contains('PUT /api/v1/tracker/activities/1/'),
+    );
+    expect(find.text('Perubahan disimpan'), findsOneWidget);
+    expect(find.text('Urungkan'), findsNothing);
+  });
 }
