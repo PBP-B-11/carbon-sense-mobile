@@ -36,6 +36,8 @@ void main() {
         case ('GET', '/api/v1/challenges/'):
         case ('GET', '/api/v1/challenges/badges/'):
           return http.Response('[]', 200);
+        case ('GET', '/api/v1/community/posts/'):
+          return http.Response('{"next": null, "results": []}', 200);
         case ('GET', '/api/v1/challenges/progress/'):
           progressRequests++;
           expect(authorization, 'Token token-rani');
@@ -68,7 +70,7 @@ void main() {
     const destinations = [
       ('Tracker', 'Carbon Tracker'),
       ('Challenges', 'Eco-Challenges'),
-      ('Komunitas', 'Green Community'),
+      ('Komunitas', 'Ruang cerita hijau'),
       ('Beranda', 'Jejak karbonmu'),
     ];
     for (final (tab, title) in destinations) {

@@ -72,7 +72,7 @@ class _NavigationShellState extends State<_NavigationShell> {
       onHome: () => setState(() => _selectedIndex = 0),
     ),
     ChallengesPage(client: widget.client),
-    const KomunitasPage(),
+    KomunitasPage(client: widget.client),
   ];
 
   static const _destinations = [

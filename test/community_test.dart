@@ -2,6 +2,11 @@ import 'dart:convert';
 
 import 'package:carbon_sense_mobile/modules/komunitas/community_api.dart';
 import 'package:carbon_sense_mobile/modules/komunitas/community_models.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/community_widgets.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/komunitas_page.dart';
+import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -205,5 +210,131 @@ void main() {
       failing(200, {'results': 'bukan daftar'}).fetchPosts(),
       apiError('Respons server tidak dapat dibaca.'),
     );
+  });
+
+  group('feed', () {
+    const storage = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(storage, (_) async => null);
+    });
+    tearDown(() {
+      AuthSession.token.value = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(storage, null);
+    });
+
+    Map<String, Object> post(int number) => {
+      ...postJson,
+      'id': 'post-$number',
+      'category': 'tips',
+      'content': 'Postingan $number',
+      'news_title': '',
+    };
+
+    http.Response page(List<int> numbers, {bool hasNext = false}) =>
+        jsonResponse({
+          'next': hasNext ? 'http://example.com/?page=2' : null,
+          'results': [for (final number in numbers) post(number)],
+        });
+
+    Future<void> pumpFeed(
+      WidgetTester tester,
+      MockClientHandler handler,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: KomunitasPage(client: MockClient(handler))),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('loads the next page on scroll without duplicates', (
+      tester,
+    ) async {
+      final pages = <String>[];
+      await pumpFeed(tester, (request) async {
+        final number = request.url.queryParameters['page']!;
+        pages.add(number);
+        return number == '1'
+            ? page([1, 2, 3, 4, 5, 6], hasNext: true)
+            : page([6, 7]);
+      });
+      expect(find.text('Postingan 1'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+
+      expect(pages, ['1', '2']);
+      expect(find.text('Postingan 6'), findsOneWidget);
+      expect(find.text('Postingan 7'), findsOneWidget);
+    });
+
+    testWidgets('shows an error, retries, then shows the empty state', (
+      tester,
+    ) async {
+      var calls = 0;
+      await pumpFeed(tester, (_) async {
+        calls++;
+        return calls == 1 ? jsonResponse({}, 500) : page([]);
+      });
+      expect(
+        find.text('Server sedang tidak tersedia. Coba lagi.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Belum ada postingan.'), findsOneWidget);
+    });
+
+    testWidgets('an expired token falls back to the guest feed', (
+      tester,
+    ) async {
+      AuthSession.token.value = 'lama';
+      final authorizations = <String?>[];
+      await pumpFeed(tester, (request) async {
+        final authorization = request.headers['Authorization'];
+        authorizations.add(authorization);
+        return authorization == null ? page([1]) : jsonResponse({}, 401);
+      });
+
+      expect(authorizations, ['Token lama', null]);
+      expect(AuthSession.token.value, isNull);
+      expect(find.text('Postingan 1'), findsOneWidget);
+    });
+
+    testWidgets('a news post without caption shows the article', (
+      tester,
+    ) async {
+      await pumpFeed(
+        tester,
+        (_) async => jsonResponse({
+          'next': null,
+          'results': [postJson],
+        }),
+      );
+
+      expect(find.byType(PostCard), findsOneWidget);
+      expect(find.text('Hutan kota bertambah'), findsOneWidget);
+      expect(find.text('Media Hijau'), findsOneWidget);
+    });
+  });
+
+  test('timeAgo uses Indonesian units', () {
+    final now = DateTime(2026, 12, 7, 12);
+    String ago(Duration duration) => timeAgo(now.subtract(duration), now: now);
+
+    expect(ago(const Duration(seconds: 5)), 'baru saja');
+    expect(ago(const Duration(minutes: 5)), '5 menit lalu');
+    expect(ago(const Duration(hours: 2)), '2 jam lalu');
+    expect(ago(const Duration(days: 3)), '3 hari lalu');
+    expect(timeAgo(DateTime(2026, 10, 30, 9), now: now), '30 Okt 2026');
   });
 }
