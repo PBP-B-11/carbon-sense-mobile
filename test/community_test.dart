@@ -310,6 +310,47 @@ void main() {
       expect(find.text('Postingan 1'), findsOneWidget);
     });
 
+    testWidgets('category and search reload from page one and combine', (
+      tester,
+    ) async {
+      final queries = <Map<String, String>>[];
+      await pumpFeed(tester, (request) async {
+        final query = request.url.queryParameters;
+        queries.add(query);
+        if (query['q'] != null) return page([]);
+        return page([query['category'] == null ? 1 : 2]);
+      });
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Diskusi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Postingan 1'), findsNothing);
+      expect(find.text('Postingan 2'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Cari postingan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), ' sepeda ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('Hasil untuk "sepeda"'), findsOneWidget);
+      expect(find.text('Tidak ada postingan yang cocok.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Tutup pencarian'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Postingan 2'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Semua'));
+      await tester.pumpAndSettle();
+
+      expect(queries, [
+        {'page': '1'},
+        {'page': '1', 'category': 'diskusi'},
+        {'page': '1', 'category': 'diskusi', 'q': 'sepeda'},
+        {'page': '1', 'category': 'diskusi'},
+        {'page': '1'},
+      ]);
+    });
+
     testWidgets('a news post without caption shows the article', (
       tester,
     ) async {

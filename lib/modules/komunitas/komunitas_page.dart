@@ -19,7 +19,12 @@ class KomunitasPage extends StatefulWidget {
 class _KomunitasPageState extends State<KomunitasPage> {
   late final _api = CommunityApi(widget.client ?? http.Client());
 
+  final _searchController = TextEditingController();
+
   List<CommunityPost> _posts = [];
+  PostCategory? _category;
+  String _query = '';
+  bool _searching = false;
   int _page = 1;
   bool _hasNext = false;
   bool _loading = true;
@@ -41,7 +46,34 @@ class _KomunitasPageState extends State<KomunitasPage> {
   void dispose() {
     AuthSession.token.removeListener(_reload);
     if (widget.client == null) _api.client.close();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  Future<CommunityPage<CommunityPost>> _fetch(int page) => _api.fetchPosts(
+    page: page,
+    category: _category,
+    query: _query,
+    token: AuthSession.token.value,
+  );
+
+  /// Mengganti filter atau kata kunci, lalu memuat dari halaman pertama.
+  void _applyFilter(PostCategory? category, String query) {
+    if (category == _category && query == _query) return;
+    _category = category;
+    _query = query;
+    // Postingan dari filter sebelumnya tidak boleh tetap tampil.
+    _posts = [];
+    _hasNext = false;
+    _reload();
+  }
+
+  void _toggleSearch() {
+    setState(() => _searching = !_searching);
+    if (!_searching) {
+      _searchController.clear();
+      _applyFilter(_category, '');
+    }
   }
 
   Future<void> _reload() async {
@@ -53,7 +85,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
       _moreError = null;
     });
     try {
-      final result = await _api.fetchPosts(token: AuthSession.token.value);
+      final result = await _fetch(1);
       if (!mounted || generation != _generation) return;
       setState(() {
         _posts = result.items;
@@ -79,10 +111,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
       _moreError = null;
     });
     try {
-      final result = await _api.fetchPosts(
-        page: _page + 1,
-        token: AuthSession.token.value,
-      );
+      final result = await _fetch(_page + 1);
       if (!mounted || generation != _generation) return;
       // Postingan baru menggeser halaman, jadi buang yang sudah tampil.
       final shown = {for (final post in _posts) post.id};
@@ -116,7 +145,10 @@ class _KomunitasPageState extends State<KomunitasPage> {
 
   bool _onScroll(ScrollNotification notification) {
     // Setelah gagal, tunggu pengguna menekan "Coba lagi".
-    if (_moreError == null && notification.metrics.extentAfter < 400) {
+    // Kolom pencarian juga bisa di-scroll (horizontal), jadi cek sumbunya.
+    if (_moreError == null &&
+        notification.metrics.axis == Axis.vertical &&
+        notification.metrics.extentAfter < 400) {
       _loadMore();
     }
     return false;
@@ -133,9 +165,27 @@ class _KomunitasPageState extends State<KomunitasPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            const CommunityHeader(),
+            CommunityHeader(
+              searching: _searching,
+              onToggleSearch: _toggleSearch,
+            ),
+            const SizedBox(height: 16),
+            if (_searching) ...[
+              CommunitySearchField(
+                controller: _searchController,
+                onSubmitted: (value) => _applyFilter(_category, value.trim()),
+              ),
+              const SizedBox(height: 12),
+            ],
+            CategoryFilter(
+              selected: _category,
+              onSelected: (category) => _applyFilter(category, _query),
+            ),
             const SizedBox(height: 20),
-            Text('Terbaru', style: csHeading(22)),
+            Text(
+              _query.isEmpty ? 'Terbaru' : 'Hasil untuk "$_query"',
+              style: csHeading(22),
+            ),
             const SizedBox(height: 12),
             ..._feed(),
           ],
@@ -152,7 +202,11 @@ class _KomunitasPageState extends State<KomunitasPage> {
       if (_error != null)
         CommunityMessage(message: _error!, onRetry: _reload)
       else if (_posts.isEmpty)
-        const CommunityMessage(message: 'Belum ada postingan.'),
+        CommunityMessage(
+          message: _category == null && _query.isEmpty
+              ? 'Belum ada postingan.'
+              : 'Tidak ada postingan yang cocok.',
+        ),
       for (final post in _posts)
         Padding(
           key: ValueKey(post.id),
