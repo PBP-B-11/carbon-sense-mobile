@@ -710,6 +710,93 @@ void main() {
         expect(find.text('2 komentar'), findsOneWidget);
       });
 
+      testWidgets('edits own comment and keeps the unsent draft', (
+        tester,
+      ) async {
+        AuthSession.token.value = 'abc';
+        await openDetail(tester, (request) async {
+          if (request.method == 'GET') {
+            return jsonResponse({
+              'next': null,
+              'results': [
+                {...comment(2), 'author': 'budi'},
+                {...comment(1), 'author': 'sari'},
+              ],
+            });
+          }
+          expect(request.method, 'PUT');
+          expect(request.url.path, endsWith('/community/comments/1/'));
+          return jsonResponse({
+            ...comment(1),
+            'author': 'sari',
+            'content': 'Sudah diubah',
+          });
+        });
+        // Hanya komentar sendiri yang punya menu.
+        expect(find.byTooltip('Menu komentar'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'Draf baru');
+
+        await tester.tap(find.byTooltip('Menu komentar'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit komentar'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, 'Komentar 1'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'Sudah diubah');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Simpan komentar'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.widgetWithText(CommentTile, 'Sudah diubah'),
+          findsOneWidget,
+        );
+        expect(find.text('Mengedit komentar'), findsNothing);
+        expect(find.widgetWithText(TextField, 'Draf baru'), findsOneWidget);
+      });
+
+      testWidgets('deletes own comment after confirmation', (tester) async {
+        AuthSession.token.value = 'abc';
+        var deletes = 0;
+        await openDetail(tester, (request) async {
+          if (request.method == 'GET') {
+            return jsonResponse({
+              'next': null,
+              'results': [
+                {...comment(1), 'author': 'sari'},
+              ],
+            });
+          }
+          expect(request.method, 'DELETE');
+          deletes++;
+          return http.Response('', 204);
+        });
+
+        Future<void> chooseDelete() async {
+          await tester.tap(find.byTooltip('Menu komentar'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Hapus komentar'));
+          await tester.pumpAndSettle();
+        }
+
+        await chooseDelete();
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+        expect(deletes, 0);
+
+        await chooseDelete();
+        await tester.tap(find.text('Hapus'));
+        await tester.pumpAndSettle();
+
+        expect(deletes, 1);
+        expect(find.byType(CommentTile), findsNothing);
+        expect(find.text('Komentar (0)'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('0 komentar'), findsOneWidget);
+      });
+
       testWidgets('a deleted post shows a message', (tester) async {
         await openDetail(tester, (_) async => jsonResponse({}, 404));
 

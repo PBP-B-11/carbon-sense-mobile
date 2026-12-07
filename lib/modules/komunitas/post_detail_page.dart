@@ -30,6 +30,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   static const _maxLength = 500;
 
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   late CommunityPost _post = widget.post;
 
   /// Urutan dari server: terbaru dulu. Ditampilkan terbalik.
@@ -41,18 +42,38 @@ class _PostDetailPageState extends State<PostDetailPage> {
   bool _liking = false;
   String? _loadError;
   String? _sendError;
+  String? _username;
+
+  /// Komentar yang sedang diedit di kolom input.
+  CommunityComment? _editing;
+
+  /// Tulisan komentar baru yang disisihkan selama mengedit.
+  String _draft = '';
 
   @override
   void initState() {
     super.initState();
     _input.addListener(() => setState(() {}));
     _load();
+    _loadUsername();
   }
 
   @override
   void dispose() {
     _input.dispose();
+    _inputFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUsername() async {
+    final token = AuthSession.token.value;
+    if (token == null) return;
+    try {
+      final username = await widget.api.fetchUsername(token);
+      if (mounted) setState(() => _username = username);
+    } on CommunityApiException {
+      // Tanpa nama, menu komentar saja yang tidak muncul.
+    }
   }
 
   /// Memuat postingan terbaru dan halaman komentar pertama.
@@ -140,34 +161,124 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (error.statusCode == 401) await AuthSession.set(null);
   }
 
+  /// Mengirim komentar baru, atau menyimpan komentar yang sedang diedit.
   Future<void> _send() async {
     final token = AuthSession.token.value;
     if (token == null) return;
+    final editing = _editing;
+    final content = _input.text.trim();
     setState(() {
       _sending = true;
       _sendError = null;
     });
     try {
-      final comment = await widget.api.createComment(
-        _post.id,
-        content: _input.text.trim(),
-        token: token,
-      );
+      final comment = editing == null
+          ? await widget.api.createComment(
+              _post.id,
+              content: content,
+              token: token,
+            )
+          : await widget.api.updateComment(
+              editing.id,
+              content: content,
+              token: token,
+            );
       if (!mounted) return;
-      _input.clear();
-      setState(() {
-        _comments = [comment, ..._comments];
-        _sending = false;
-      });
-      _update(_post.copyWith(commentCount: _post.commentCount + 1));
+      if (editing == null) {
+        _input.clear();
+        setState(() {
+          _comments = [comment, ..._comments];
+          _sending = false;
+        });
+        _update(_post.copyWith(commentCount: _post.commentCount + 1));
+      } else {
+        setState(() {
+          _comments = [
+            for (final c in _comments) c.id == comment.id ? comment : c,
+          ];
+          _sending = false;
+        });
+        _stopEditing();
+      }
     } on CommunityApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
       if (!mounted) return;
-      setState(() {
-        _sendError = error.message;
-        _sending = false;
-      });
+      setState(() => _sending = false);
+      if (editing != null && error.statusCode == 404) {
+        _remove(editing);
+        _notify('Komentar sudah tidak ada.');
+      } else {
+        setState(() => _sendError = error.message);
+      }
     }
+  }
+
+  Future<void> _openMenu(CommunityComment comment) async {
+    if (_sending) return;
+    final action = await showOwnerMenu(context, 'komentar');
+    if (action == null || !mounted) return;
+    switch (action) {
+      case OwnerAction.edit:
+        _startEditing(comment);
+      case OwnerAction.delete:
+        await _delete(comment);
+    }
+  }
+
+  void _startEditing(CommunityComment comment) {
+    if (_editing == null) _draft = _input.text;
+    setState(() {
+      _editing = comment;
+      _sendError = null;
+    });
+    _input.text = comment.content;
+    _inputFocus.requestFocus();
+  }
+
+  void _stopEditing() {
+    setState(() {
+      _editing = null;
+      _sendError = null;
+    });
+    _input.text = _draft;
+    _draft = '';
+  }
+
+  Future<void> _delete(CommunityComment comment) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Hapus komentar?',
+      message: 'Komentar yang dihapus tidak bisa dikembalikan.',
+      confirmLabel: 'Hapus',
+    );
+    final token = AuthSession.token.value;
+    if (!confirmed || token == null || !mounted) return;
+    try {
+      await widget.api.deleteComment(comment.id, token: token);
+    } on CommunityApiException catch (error) {
+      // 404 berarti sudah terhapus, misalnya lewat web.
+      if (error.statusCode != 404) {
+        if (error.statusCode == 401) await AuthSession.set(null);
+        if (!mounted) return;
+        setState(() {});
+        _notify(error.message);
+        return;
+      }
+    }
+    if (!mounted) return;
+    _remove(comment);
+    _notify('Komentar dihapus.');
+  }
+
+  void _remove(CommunityComment comment) {
+    if (!_comments.any((c) => c.id == comment.id)) return;
+    if (_editing?.id == comment.id) _stopEditing();
+    setState(() {
+      _comments = [..._comments.where((c) => c.id != comment.id)];
+      // Komentar lama naik satu posisi, jadi halaman terakhir dimuat ulang.
+      if (_hasOlder && _page > 0) _page--;
+    });
+    _update(_post.copyWith(commentCount: _post.commentCount - 1));
   }
 
   void _notify(String message) {
@@ -239,7 +350,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
       Padding(
         key: ValueKey(comment.id),
         padding: const EdgeInsets.only(bottom: 12),
-        child: CommentTile(comment: comment),
+        child: CommentTile(
+          comment: comment,
+          onMenu: AuthSession.token.value != null && comment.author == _username
+              ? () => _openMenu(comment)
+              : null,
+        ),
       ),
   ];
 
@@ -261,6 +377,22 @@ class _PostDetailPageState extends State<PostDetailPage> {
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_editing != null)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Mengedit komentar',
+                          style: communityText(13, weight: FontWeight.w700),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _sending ? null : _stopEditing,
+                        style: TextButton.styleFrom(foregroundColor: csInk),
+                        child: const Text('Batal'),
+                      ),
+                    ],
+                  ),
                 if (_sendError != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -278,14 +410,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     Expanded(child: _commentField()),
                     const SizedBox(width: 12),
                     IconButton.filled(
-                      tooltip: 'Kirim komentar',
+                      tooltip: _editing == null
+                          ? 'Kirim komentar'
+                          : 'Simpan komentar',
                       onPressed: canSend ? _send : null,
                       style: IconButton.styleFrom(
                         fixedSize: const Size(48, 48),
                         backgroundColor: csBrand,
                         foregroundColor: csSurface,
                       ),
-                      icon: const Icon(Icons.send_outlined),
+                      icon: Icon(
+                        _editing == null ? Icons.send_outlined : Icons.check,
+                      ),
                     ),
                   ],
                 ),
@@ -302,6 +438,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
     return TextField(
       controller: _input,
+      focusNode: _inputFocus,
       enabled: !_sending,
       minLines: 1,
       maxLines: 4,

@@ -231,12 +231,12 @@ class _KomunitasPageState extends State<KomunitasPage> {
   }
 
   Future<void> _openPostMenu(CommunityPost post) async {
-    final action = await showPostMenu(context);
+    final action = await showOwnerMenu(context, 'postingan');
     if (action == null || !mounted) return;
     switch (action) {
-      case PostAction.edit:
+      case OwnerAction.edit:
         await _editPost(post);
-      case PostAction.delete:
+      case OwnerAction.delete:
         await _deletePost(post);
     }
   }

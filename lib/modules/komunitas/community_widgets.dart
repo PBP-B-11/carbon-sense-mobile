@@ -355,9 +355,12 @@ class PostCard extends StatelessWidget {
 }
 
 class CommentTile extends StatelessWidget {
-  const CommentTile({super.key, required this.comment});
+  const CommentTile({super.key, required this.comment, this.onMenu});
 
   final CommunityComment comment;
+
+  /// Diisi hanya untuk komentar milik pengguna sendiri.
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -404,15 +407,22 @@ class CommentTile extends StatelessWidget {
             ),
           ),
         ),
+        if (onMenu != null)
+          IconButton(
+            tooltip: 'Menu komentar',
+            onPressed: onMenu,
+            icon: const Icon(Icons.more_vert, color: csMuted),
+          ),
       ],
     );
   }
 }
 
-enum PostAction { edit, delete }
+enum OwnerAction { edit, delete }
 
-Future<PostAction?> showPostMenu(BuildContext context) =>
-    showModalBottomSheet<PostAction>(
+/// Menu untuk milik sendiri. [noun] misalnya "postingan" atau "komentar".
+Future<OwnerAction?> showOwnerMenu(BuildContext context, String noun) =>
+    showModalBottomSheet<OwnerAction>(
       context: context,
       backgroundColor: csSurface,
       showDragHandle: true,
@@ -420,20 +430,23 @@ Future<PostAction?> showPostMenu(BuildContext context) =>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Postinganmu', style: csHeading(18)),
+            Text(
+              '${noun[0].toUpperCase()}${noun.substring(1)}mu',
+              style: csHeading(18),
+            ),
             const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.edit_outlined, color: csInk),
-              title: Text('Edit postingan', style: communityText(15)),
-              onTap: () => Navigator.pop(context, PostAction.edit),
+              title: Text('Edit $noun', style: communityText(15)),
+              onTap: () => Navigator.pop(context, OwnerAction.edit),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: csDanger),
               title: Text(
-                'Hapus postingan',
+                'Hapus $noun',
                 style: communityText(15, color: csDanger),
               ),
-              onTap: () => Navigator.pop(context, PostAction.delete),
+              onTap: () => Navigator.pop(context, OwnerAction.delete),
             ),
             const SizedBox(height: 8),
           ],
