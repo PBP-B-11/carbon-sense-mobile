@@ -33,6 +33,9 @@ class _KomunitasPageState extends State<KomunitasPage> {
   String? _error;
   String? _moreError;
 
+  /// Nama pengguna yang masuk, untuk mengenali postingannya sendiri.
+  String? _username;
+
   /// Postingan yang permintaan sukanya belum selesai.
   final _pendingLikes = <String>{};
 
@@ -42,16 +45,33 @@ class _KomunitasPageState extends State<KomunitasPage> {
   @override
   void initState() {
     super.initState();
-    AuthSession.token.addListener(_reload);
+    AuthSession.token.addListener(_onAuthChanged);
     _reload();
   }
 
   @override
   void dispose() {
-    AuthSession.token.removeListener(_reload);
+    AuthSession.token.removeListener(_onAuthChanged);
     if (widget.client == null) _api.client.close();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onAuthChanged() {
+    _username = null;
+    _reload();
+  }
+
+  Future<void> _loadUsername() async {
+    final token = AuthSession.token.value;
+    if (token == null || _username != null || _posts.isEmpty) return;
+    try {
+      final username = await _api.fetchUsername(token);
+      if (!mounted || token != AuthSession.token.value) return;
+      setState(() => _username = username);
+    } on CommunityApiException {
+      // Menu pemilik tidak tampil dulu; dicoba lagi saat feed dimuat ulang.
+    }
   }
 
   Future<CommunityPage<CommunityPost>> _fetch(int page) => _api.fetchPosts(
@@ -97,6 +117,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
         _hasNext = result.hasNext;
         _loading = false;
       });
+      await _loadUsername();
     } on CommunityApiException catch (error) {
       if (!mounted || generation != _generation) return;
       if (await _endExpiredSession(error)) return;
@@ -191,6 +212,66 @@ class _KomunitasPageState extends State<KomunitasPage> {
     _hasNext = false;
     _notify('Postingan terkirim.');
     await _reload();
+  }
+
+  Future<void> _openPostMenu(CommunityPost post) async {
+    final action = await showPostMenu(context);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case PostAction.edit:
+        await _editPost(post);
+      case PostAction.delete:
+        await _deletePost(post);
+    }
+  }
+
+  Future<void> _editPost(CommunityPost post) async {
+    final updated = await Navigator.of(context).push<CommunityPost>(
+      MaterialPageRoute(
+        builder: (_) => PostFormPage(api: _api, post: post),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    final stillMatches = _category == null || updated.category == _category;
+    setState(() {
+      _posts = [
+        for (final item in _posts)
+          if (item.id != updated.id) item else if (stillMatches) updated,
+      ];
+    });
+    _notify('Perubahan disimpan.');
+  }
+
+  Future<void> _deletePost(CommunityPost post) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Hapus postingan?',
+      message: 'Komentar dan sukanya ikut terhapus.',
+      confirmLabel: 'Hapus',
+    );
+    final token = AuthSession.token.value;
+    if (!confirmed || token == null || !mounted) return;
+    try {
+      await _api.deletePost(post.id, token: token);
+    } on CommunityApiException catch (error) {
+      if (!mounted) return;
+      // 404 berarti sudah terhapus, misalnya lewat situs web.
+      if (error.statusCode != 404) {
+        _notify(error.message);
+        await _endExpiredSession(error);
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _posts = [
+        for (final item in _posts)
+          if (item.id != post.id) item,
+      ];
+      // Halaman di server bergeser, jadi ambil ulang halaman terakhir nanti.
+      if (_hasNext) _page--;
+    });
+    _notify('Postingan dihapus.');
   }
 
   void _notify(String message) {
@@ -297,7 +378,11 @@ class _KomunitasPageState extends State<KomunitasPage> {
         Padding(
           key: ValueKey(post.id),
           padding: const EdgeInsets.only(bottom: 16),
-          child: PostCard(post: post, onLike: () => _toggleLike(post)),
+          child: PostCard(
+            post: post,
+            onLike: () => _toggleLike(post),
+            onMenu: post.author == _username ? () => _openPostMenu(post) : null,
+          ),
         ),
       if (_loadingMore) const _Spinner(),
       if (_moreError != null)

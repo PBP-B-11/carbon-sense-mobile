@@ -376,6 +376,9 @@ void main() {
       final response = Completer<http.Response>();
       final methods = <String>[];
       await pumpFeed(tester, (request) async {
+        if (request.url.path.endsWith('/profile/')) {
+          return jsonResponse({'username': 'budi'});
+        }
         methods.add(request.method);
         return request.method == 'GET' ? page([1]) : response.future;
       });
@@ -506,6 +509,115 @@ void main() {
 
       expect(find.text('Tulis postingan'), findsNothing);
       expect(find.text('Postingan 1'), findsOneWidget);
+    });
+
+    group('own posts', () {
+      late List<String> sent;
+
+      Future<void> pumpOwn(
+        WidgetTester tester, {
+        Map<String, Object>? own,
+        http.Response Function(http.Request request)? write,
+      }) async {
+        AuthSession.token.value = 'abc';
+        sent = [];
+        await pumpFeed(tester, (request) async {
+          if (request.url.path.endsWith('/profile/')) {
+            return jsonResponse({'username': 'rani'});
+          }
+          if (request.method == 'GET') {
+            return jsonResponse({
+              'next': null,
+              'results': [
+                own ?? post(1),
+                {...post(2), 'author': 'budi'},
+              ],
+            });
+          }
+          sent.add('${request.method} ${request.body}'.trim());
+          return write!(request);
+        });
+      }
+
+      Future<void> choose(WidgetTester tester, String action) async {
+        await tester.tap(find.byTooltip('Menu postingan'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('only own posts have a menu', (tester) async {
+        await pumpOwn(tester);
+
+        expect(find.byType(PostCard), findsNWidgets(2));
+        expect(find.byTooltip('Menu postingan'), findsOneWidget);
+      });
+
+      testWidgets('delete asks first, then removes the post', (tester) async {
+        await pumpOwn(tester, write: (_) => http.Response('', 204));
+
+        await choose(tester, 'Hapus postingan');
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+        expect(sent, isEmpty);
+
+        await choose(tester, 'Hapus postingan');
+        await tester.tap(find.text('Hapus'));
+        await tester.pumpAndSettle();
+
+        expect(sent, ['DELETE']);
+        expect(find.text('Postingan 1'), findsNothing);
+        expect(find.text('Postingan 2'), findsOneWidget);
+      });
+
+      testWidgets('a failed delete keeps the post', (tester) async {
+        await pumpOwn(tester, write: (_) => jsonResponse({}, 500));
+
+        await choose(tester, 'Hapus postingan');
+        await tester.tap(find.text('Hapus'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Postingan 1'), findsOneWidget);
+        expect(
+          find.text('Server sedang tidak tersedia. Coba lagi.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('edit prefills the form and updates the card', (
+        tester,
+      ) async {
+        await pumpOwn(
+          tester,
+          write: (_) => jsonResponse({...post(1), 'content': 'Sudah diubah'}),
+        );
+
+        await choose(tester, 'Edit postingan');
+        expect(find.widgetWithText(TextField, 'Postingan 1'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'Sudah diubah');
+        await tester.pump();
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+
+        expect(sent, ['PUT {"category":"tips","content":"Sudah diubah"}']);
+        expect(find.text('Sudah diubah'), findsOneWidget);
+        expect(find.text('Postingan 1'), findsNothing);
+      });
+
+      testWidgets('a news post can be saved without caption', (tester) async {
+        final news = {...postJson, 'content': 'Menarik'};
+        await pumpOwn(tester, own: news, write: (_) => jsonResponse(postJson));
+
+        await choose(tester, 'Edit postingan');
+        expect(find.byType(ChoiceChip), findsNothing);
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pump();
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+
+        expect(sent, ['PUT {"category":"berita","content":""}']);
+        expect(find.text('Menarik'), findsNothing);
+      });
     });
 
     testWidgets('a news post without caption shows the article', (

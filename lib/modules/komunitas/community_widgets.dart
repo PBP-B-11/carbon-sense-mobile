@@ -181,10 +181,18 @@ class CategoryFilter extends StatelessWidget {
 }
 
 class PostCard extends StatelessWidget {
-  const PostCard({super.key, required this.post, required this.onLike});
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.onLike,
+    this.onMenu,
+  });
 
   final CommunityPost post;
   final VoidCallback onLike;
+
+  /// Hanya diisi untuk postingan milik sendiri.
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +287,12 @@ class PostCard extends StatelessWidget {
             ],
           ),
         ),
+        if (onMenu != null)
+          IconButton(
+            tooltip: 'Menu postingan',
+            onPressed: onMenu,
+            icon: const Icon(Icons.more_vert, color: csInk),
+          ),
       ],
     );
   }
@@ -327,6 +341,69 @@ class PostCard extends StatelessWidget {
       ),
     ],
   );
+}
+
+enum PostAction { edit, delete }
+
+Future<PostAction?> showPostMenu(BuildContext context) =>
+    showModalBottomSheet<PostAction>(
+      context: context,
+      backgroundColor: csSurface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Postinganmu', style: csHeading(18)),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: csInk),
+              title: Text('Edit postingan', style: communityText(15)),
+              onTap: () => Navigator.pop(context, PostAction.edit),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: csDanger),
+              title: Text(
+                'Hapus postingan',
+                style: communityText(15, color: csDanger),
+              ),
+              onTap: () => Navigator.pop(context, PostAction.delete),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+/// Dialog konfirmasi untuk tindakan yang membuang data.
+Future<bool> confirmDestructive(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Batal',
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: csSurface,
+      title: Text(title, style: csHeading(20)),
+      content: Text(message, style: communityText(14)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          style: TextButton.styleFrom(foregroundColor: csInk),
+          child: Text(cancelLabel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(foregroundColor: csDanger),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
 }
 
 /// Pesan di tengah daftar untuk kondisi kosong atau gagal.

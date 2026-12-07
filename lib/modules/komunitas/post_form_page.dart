@@ -6,11 +6,15 @@ import 'community_api.dart';
 import 'community_models.dart';
 import 'community_widgets.dart';
 
-/// Layar tulis postingan. Mengembalikan [CommunityPost] jika berhasil dikirim.
+/// Layar tulis atau edit postingan. Mengembalikan [CommunityPost] dari server
+/// jika berhasil disimpan.
 class PostFormPage extends StatefulWidget {
-  const PostFormPage({super.key, required this.api});
+  const PostFormPage({super.key, required this.api, this.post});
 
   final CommunityApi api;
+
+  /// Diisi saat mengedit postingan yang sudah ada.
+  final CommunityPost? post;
 
   @override
   State<PostFormPage> createState() => _PostFormPageState();
@@ -20,13 +24,23 @@ class _PostFormPageState extends State<PostFormPage> {
   /// Sama dengan batas di server.
   static const _maxLength = 1000;
 
-  final _content = TextEditingController();
-  PostCategory _category = PostCategory.tips;
+  late final _content = TextEditingController(text: widget.post?.content);
+  late PostCategory _category = widget.post?.category ?? PostCategory.tips;
   String? _username;
   String? _error;
   bool _sending = false;
 
-  bool get _hasText => _content.text.trim().isNotEmpty;
+  bool get _editing => widget.post != null;
+
+  /// Postingan berita boleh tanpa caption dan kategorinya terkunci.
+  bool get _isNews => widget.post?.hasNews ?? false;
+
+  bool get _canSend => _isNews || _content.text.trim().isNotEmpty;
+
+  bool get _dirty => _editing
+      ? _content.text != widget.post!.content ||
+            _category != widget.post!.category
+      : _content.text.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -63,11 +77,19 @@ class _PostFormPageState extends State<PostFormPage> {
       _error = null;
     });
     try {
-      final post = await widget.api.createPost(
-        category: _category,
-        content: _content.text.trim(),
-        token: token,
-      );
+      final content = _content.text.trim();
+      final post = _editing
+          ? await widget.api.updatePost(
+              widget.post!.id,
+              category: _category,
+              content: content,
+              token: token,
+            )
+          : await widget.api.createPost(
+              category: _category,
+              content: content,
+              token: token,
+            );
       if (mounted) Navigator.of(context).pop(post);
     } on CommunityApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
@@ -80,32 +102,22 @@ class _PostFormPageState extends State<PostFormPage> {
   }
 
   Future<void> _confirmDiscard() async {
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: csSurface,
-        title: Text('Buang tulisan?', style: csHeading(20)),
-        content: const Text('Postingan yang belum dikirim akan hilang.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Lanjut menulis'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: csDanger),
-            child: const Text('Buang'),
-          ),
-        ],
-      ),
+    final discard = await confirmDestructive(
+      context,
+      title: _editing ? 'Buang perubahan?' : 'Buang tulisan?',
+      message: _editing
+          ? 'Perubahan yang belum disimpan akan hilang.'
+          : 'Postingan yang belum dikirim akan hilang.',
+      cancelLabel: 'Lanjut menulis',
+      confirmLabel: 'Buang',
     );
-    if (discard == true && mounted) Navigator.of(context).pop();
+    if (discard && mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_hasText && !_sending,
+      canPop: !_dirty && !_sending,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _confirmDiscard();
       },
@@ -118,7 +130,10 @@ class _PostFormPageState extends State<PostFormPage> {
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.close, color: csInk),
           ),
-          title: Text('Tulis postingan', style: csHeading(20)),
+          title: Text(
+            _editing ? 'Edit postingan' : 'Tulis postingan',
+            style: csHeading(20),
+          ),
         ),
         body: SafeArea(
           child: Column(
@@ -151,32 +166,38 @@ class _PostFormPageState extends State<PostFormPage> {
         ],
         Text('Kategori', style: communityText(13, weight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Wrap(
-          spacing: 8,
-          children: [
-            // Kategori berita hanya dibuat lewat bagikan berita.
-            for (final category in [PostCategory.tips, PostCategory.diskusi])
-              ChoiceChip(
-                label: Text(category.label),
-                selected: category == _category,
-                onSelected: _sending
-                    ? null
-                    : (_) => setState(() => _category = category),
-                showCheckmark: false,
-                labelStyle: communityText(13, weight: FontWeight.w700),
-                color: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                      ? csLichen
-                      : csSurface,
+        if (_isNews)
+          Text(
+            'Berita (kategori tidak bisa diubah)',
+            style: communityText(14, color: csMuted),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            children: [
+              // Kategori berita hanya dibuat lewat bagikan berita.
+              for (final category in [PostCategory.tips, PostCategory.diskusi])
+                ChoiceChip(
+                  label: Text(category.label),
+                  selected: category == _category,
+                  onSelected: _sending
+                      ? null
+                      : (_) => setState(() => _category = category),
+                  showCheckmark: false,
+                  labelStyle: communityText(13, weight: FontWeight.w700),
+                  color: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? csLichen
+                        : csSurface,
+                  ),
+                  side: BorderSide(
+                    color: category == _category ? csInk : csBorderDefault,
+                    width: 1.5,
+                  ),
+                  shape: const StadiumBorder(),
                 ),
-                side: BorderSide(
-                  color: category == _category ? csInk : csBorderDefault,
-                  width: 1.5,
-                ),
-                shape: const StadiumBorder(),
-              ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 16),
         Text(
           'Tulis sesuatu',
@@ -193,7 +214,9 @@ class _PostFormPageState extends State<PostFormPage> {
           textCapitalization: TextCapitalization.sentences,
           style: communityText(16),
           decoration: InputDecoration(
-            hintText: 'Bagikan tips atau mulai diskusi',
+            hintText: _isNews
+                ? 'Tambahkan komentarmu (opsional)'
+                : 'Bagikan tips atau mulai diskusi',
             hintStyle: communityText(16, color: csMuted),
             filled: true,
             fillColor: csSurface,
@@ -228,14 +251,16 @@ class _PostFormPageState extends State<PostFormPage> {
           const SizedBox(height: 8),
         ],
         FilledButton.icon(
-          onPressed: _hasText && !_sending ? _send : null,
+          onPressed: _canSend && !_sending ? _send : null,
           style: FilledButton.styleFrom(
             backgroundColor: csBrand,
             foregroundColor: csSurface,
             minimumSize: const Size.fromHeight(52),
           ),
-          icon: const Icon(Icons.send_outlined, size: 18),
-          label: Text(_sending ? 'Mengirim…' : 'Posting'),
+          icon: Icon(_editing ? Icons.check : Icons.send_outlined, size: 18),
+          label: Text(
+            _sending ? 'Mengirim…' : (_editing ? 'Simpan' : 'Posting'),
+          ),
         ),
       ],
     ),
