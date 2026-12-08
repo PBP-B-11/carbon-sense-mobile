@@ -25,14 +25,10 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     var accountRequests = 0;
-    final homeAuthorizations = <String?>[];
     var progressRequests = 0;
     final client = MockClient((request) async {
       final authorization = request.headers['authorization'];
       switch ((request.method, request.url.path)) {
-        case ('GET', '/api/v1/home/'):
-          homeAuthorizations.add(authorization);
-          return http.Response('{}', 200);
         case ('GET', '/api/v1/challenges/'):
         case ('GET', '/api/v1/challenges/badges/'):
           return http.Response('[]', 200);
@@ -93,33 +89,32 @@ void main() {
     addTearDown(client.close);
     await tester.pumpWidget(MyApp(client: client));
 
-    expect(find.text('Jejak karbonmu'), findsOneWidget);
+    expect(find.text('Dashboard emisi'), findsOneWidget);
     expect(find.text('Mulai gratis'), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
 
     const destinations = [
-      ('Tracker', 'Dashboard emisi'),
       ('Challenges', 'Eco-Challenges'),
       ('Komunitas', 'Ruang cerita hijau'),
-      ('Beranda', 'Jejak karbonmu'),
+      ('Tracker', 'Dashboard emisi'),
     ];
     for (final (tab, title) in destinations) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
+      expect(find.text('Beranda'), findsNothing);
     }
 
-    await tester.tap(find.text('Profil'));
+    await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(find.text('Community'), findsOneWidget);
-    expect(find.byTooltip('Beranda'), findsOneWidget);
+    expect(find.byTooltip('Beranda'), findsNothing);
     expect(
       find.text('Masuk untuk melihat profil dan aktivitasmu.'),
       findsOneWidget,
     );
     expect(find.byType(PageView), findsNothing);
     expect(accountRequests, 0);
-    expect(homeAuthorizations, [null]);
     expect(progressRequests, 0);
 
     await tester.tap(find.text('Masuk'));
@@ -181,11 +176,10 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('@rani'), findsOneWidget);
-    expect(homeAuthorizations, [null, 'Token token-rani']);
     expect(progressRequests, 1);
-    await tester.tap(find.byTooltip('Beranda'));
+    await tester.tap(find.text('Tracker'));
     await tester.pumpAndSettle();
-    expect(find.text('Jejak karbonmu'), findsOneWidget);
+    expect(find.text('Catat aktivitas pertama'), findsOneWidget);
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
@@ -198,11 +192,10 @@ void main() {
     expect(find.text('Profil kamu'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Mulai gratis'), findsNothing);
-    expect(homeAuthorizations, [null, 'Token token-rani', null]);
     expect(progressRequests, 1);
-    await tester.tap(find.byTooltip('Beranda'));
+    await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
-    expect(find.text('Jejak karbonmu'), findsOneWidget);
+    expect(find.text('Ruang cerita hijau'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
