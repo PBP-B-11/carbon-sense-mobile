@@ -29,7 +29,7 @@ jobs:
   deploy:
     name: Queue Bitrise APK build
     needs: checks
-    if: ${{ false }} # Enable for push events after Bitrise is configured.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - name: Trigger the checked commit on Bitrise
@@ -45,14 +45,19 @@ jobs:
 
           payload=$(jq -nc --arg branch "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
             '{hook_info: {type: "bitrise"}, build_params: {branch: $branch, commit_hash: $commit, workflow_id: "android_debug"}}')
-          status=$(curl --fail --silent --show-error --max-time 30 \
-            --output /dev/null --write-out '%{http_code}' \
+          response_file="$RUNNER_TEMP/bitrise-build-response.json"
+          status=$(curl --silent --show-error --max-time 30 \
+            --output "$response_file" --write-out '%{http_code}' \
             --header "Authorization: $BITRISE_API_TOKEN" \
             --header 'Content-Type: application/json' \
             --data "$payload" \
             "https://api.bitrise.io/v0.1/apps/$BITRISE_APP_SLUG/builds")
           if [[ "$status" != '201' ]]; then
-            echo "::error::Expected HTTP 201 from the Bitrise build API, got $status."
+            echo "::error::Bitrise build request returned HTTP $status."
+            message=$(jq -c '(.message // .error_msg // .error) | strings' "$response_file" 2>/dev/null || true)
+            if [[ -n "$message" ]]; then
+              printf 'Bitrise API message: %s\n' "$message"
+            fi
             exit 1
           fi
           echo "Queued Bitrise build for $GITHUB_SHA."

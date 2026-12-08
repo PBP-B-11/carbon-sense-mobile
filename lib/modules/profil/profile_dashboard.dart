@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../shared/cs_theme.dart';
+
 const profileInk = Color(0xFF14301F);
 const profilePaper = Color(0xFFFFFAF0);
 const profileMuted = Color(0xFF55604F);
@@ -50,6 +52,37 @@ class ProfileCard extends StatelessWidget {
   );
 }
 
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({super.key, required this.username});
+
+  final String? username;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = username ?? '';
+    return ExcludeSemantics(
+      child: Container(
+        width: 68,
+        height: 68,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: csLichen,
+          shape: BoxShape.circle,
+          border: Border.all(color: profileInk, width: 2),
+        ),
+        child: name.isEmpty
+            ? const Icon(Icons.person_outline, color: profileInk)
+            : Text(
+                name.characters.take(2).toString().toUpperCase(),
+                style: profileHeading(22, color: csBrand),
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.5),
+              ),
+      ),
+    );
+  }
+}
+
 class ProfileSummary extends StatelessWidget {
   const ProfileSummary({super.key, required this.profile});
 
@@ -68,35 +101,19 @@ class ProfileSummary extends StatelessWidget {
     final streak = stats?['streak'];
 
     return ProfileCard(
+      radius: csHeroRadius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD3E86A),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: profileInk, width: 2),
-                ),
-                child: ExcludeSemantics(
-                  child: username == null || username.isEmpty
-                      ? const Icon(Icons.person_outline, color: profileInk)
-                      : Text(
-                          username.characters.take(2).toString().toUpperCase(),
-                          style: profileHeading(22),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
+              ProfileAvatar(username: username),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(username ?? 'Profil kamu', style: profileHeading(22)),
+                    Text(username ?? 'Profil kamu', style: csHeading(22)),
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 8,
@@ -133,9 +150,9 @@ class ProfileSummary extends StatelessWidget {
                 : bio == null || bio.isEmpty
                 ? 'Tambah bio untuk memperkenalkan dirimu.'
                 : bio,
-            style: const TextStyle(color: profileMuted, height: 1.5),
+            style: const TextStyle(fontSize: 13.5, height: 1.45),
           ),
-          const Divider(height: 27, color: profileLine),
+          const Divider(height: 27, thickness: 1, color: profileLine),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,17 +179,17 @@ class ProfileSummary extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
+                        value,
+                        style: csHeading(22),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
                         label,
                         style: const TextStyle(
                           fontSize: 12,
                           color: profileMuted,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        value,
-                        style: profileHeading(26),
                         textAlign: TextAlign.center,
                       ),
                       if (detail != null)
@@ -216,7 +233,7 @@ class ProfileWeather extends StatelessWidget {
     final (category, tint, foreground) = switch (aqi) {
       null => (null, const Color(0xFFD6EAEF), const Color(0xFF0D5267)),
       <= 50 => ('Baik', const Color(0xFFE5F2DC), const Color(0xFF1D5A37)),
-      <= 100 => ('Sedang', const Color(0xFFF9EBC8), const Color(0xFF644303)),
+      <= 100 => ('Sedang', csWarningSoft, const Color(0xFF644303)),
       <= 150 => (
         'Tidak sehat bagi kelompok sensitif',
         const Color(0xFFF7D8C4),
@@ -235,45 +252,36 @@ class ProfileWeather extends StatelessWidget {
       _ => ('Berbahaya', const Color(0xFFF3CFCB), const Color(0xFF7A242F)),
     };
     final metrics = [
-      (Icons.cloud_outlined, 'Suhu', _measure('temperature_2m', '°C')),
+      (Icons.device_thermostat, 'Suhu', _measure('temperature_2m', '°C')),
       (
         Icons.water_drop_outlined,
         'Kelembapan',
         _measure('relative_humidity_2m', '%'),
       ),
       (Icons.air, 'Angin', _measure('wind_speed_10m', ' km/j')),
-      (null, 'US AQI', aqi?.toString() ?? '—'),
+      (Icons.cloud_outlined, 'US AQI', aqi?.toString() ?? '—'),
     ];
 
     return ProfileCard(
-      color: const Color(0xFF1B6F88),
-      border: profileInk,
-      borderWidth: 2,
-      radius: const BorderRadius.only(
-        topLeft: Radius.circular(22),
-        topRight: Radius.circular(50),
-        bottomRight: Radius.circular(36),
-        bottomLeft: Radius.circular(42),
-      ),
+      color: const Color(0xFF1C7590),
+      border: Colors.transparent,
+      radius: csHeroRadius,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 270),
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Cuaca dan udara di ${city.isEmpty ? 'kotamu' : city}',
-                style: profileHeading(23, color: Colors.white),
-              ),
+          Semantics(
+            header: true,
+            child: Text(
+              'Cuaca dan udara di ${city.isEmpty ? 'kotamu' : city}',
+              style: csHeading(21, color: csOnDark),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           const Text(
-            'Sumber Open-Meteo',
-            style: TextStyle(fontSize: 12, color: Colors.white),
+            'Open-Meteo',
+            style: TextStyle(fontSize: 12, color: csOnDark),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           for (var row = 0; row < 2; row++) ...[
             if (row > 0) const SizedBox(height: 10),
             IntrinsicHeight(
@@ -297,24 +305,24 @@ class ProfileWeather extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: tint,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: aqi != null && aqi > 50 && aqi <= 100
-                    ? const Color(0xFFF0AE33)
+                    ? csAmber
                     : foreground.withValues(alpha: 0.4),
-                width: 2,
+                width: 1.5,
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, color: foreground, size: 19),
+                Icon(Icons.error_outline, color: foreground, size: 18),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
@@ -325,6 +333,7 @@ class ProfileWeather extends StatelessWidget {
                           'Kualitas udara ${category.toLowerCase()}',
                           style: TextStyle(
                             color: foreground,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -332,7 +341,7 @@ class ProfileWeather extends StatelessWidget {
                         category == null
                             ? status
                             : 'Estimasi model Open-Meteo dan CAMS.',
-                        style: TextStyle(color: foreground, fontSize: 13),
+                        style: TextStyle(color: foreground, fontSize: 12),
                       ),
                       if (onRetry != null)
                         TextButton(
@@ -366,7 +375,7 @@ class _WeatherMetric extends StatelessWidget {
     required this.foreground,
   });
 
-  final IconData? icon;
+  final IconData icon;
   final String label;
   final String value;
   final String? category;
@@ -375,15 +384,15 @@ class _WeatherMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 105),
+    constraints: const BoxConstraints(minHeight: 96),
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
       color: profilePaper,
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(14),
-        topRight: Radius.circular(23),
-        bottomLeft: Radius.circular(23),
-        bottomRight: Radius.circular(14),
+        topRight: Radius.circular(25),
+        bottomLeft: Radius.circular(19),
+        bottomRight: Radius.circular(19),
       ),
     ),
     child: Column(
@@ -393,7 +402,7 @@ class _WeatherMetric extends StatelessWidget {
           spacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (icon != null) Icon(icon, size: 16, color: profileMuted),
+            Icon(icon, size: 16, color: profileMuted),
             Text(
               label,
               style: const TextStyle(fontSize: 12, color: profileMuted),
@@ -401,7 +410,7 @@ class _WeatherMetric extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(value, style: profileHeading(25)),
+        Text(value, style: profileHeading(26)),
         if (category != null) ...[
           const SizedBox(height: 5),
           Container(
@@ -410,13 +419,24 @@ class _WeatherMetric extends StatelessWidget {
               color: tint,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(
-              category!,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: foreground,
-              ),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 5,
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: tint == csWarningSoft ? csAmber : foreground,
+                ),
+                Text(
+                  category!,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
