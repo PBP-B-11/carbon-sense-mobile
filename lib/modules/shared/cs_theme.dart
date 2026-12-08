@@ -224,3 +224,105 @@ class CsPrimaryButton extends StatelessWidget {
     );
   }
 }
+
+/// Rounded card with the Carbon Sense border. Pass [onTap] to make the whole
+/// card tappable (with a ripple); pass a darker [borderColor] and a larger
+/// [borderWidth] to highlight it.
+class CsCard extends StatelessWidget {
+  const CsCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.color = csSurface,
+    this.borderColor = csBorderSubtle,
+    this.borderWidth = 1,
+    this.radius = csCardRadius,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final Color borderColor;
+  final double borderWidth;
+  final BorderRadius radius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(padding: padding, child: child);
+    return Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: borderColor, width: borderWidth),
+      ),
+      child: onTap == null
+          ? content
+          : InkWell(borderRadius: radius, onTap: onTap, child: content),
+    );
+  }
+}
+
+/// Filled circle with an icon inside, e.g. the round icon next to a title.
+class CsIconCircle extends StatelessWidget {
+  const CsIconCircle({
+    super.key,
+    required this.icon,
+    this.size = 44,
+    this.color = csWarningSoft,
+  });
+
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Icon(icon, color: csInk, size: size / 2),
+    );
+  }
+}
+
+/// Small rounded label such as "+120 poin". Give it a [borderColor] for the
+/// outlined look, or leave it out for a flat pill.
+class CsPill extends StatelessWidget {
+  const CsPill(
+    this.label, {
+    super.key,
+    this.color = csAmber,
+    this.borderColor = csInk,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+  });
+
+  final String label;
+  final Color color;
+  final Color? borderColor;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+        border: borderColor == null
+            ? null
+            : Border.all(color: borderColor!, width: 1.5),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: csInk,
+        ),
+      ),
+    );
+  }
+}
