@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
-import '../widgets/challenge_badge_widgets.dart';
 import '../models/challenge_models.dart';
+import '../widgets/challenge_badge_widgets.dart';
 
 /// Full list of badges: earned ones on a card, locked ones greyed out.
 class ChallengeBadgesPage extends StatelessWidget {
