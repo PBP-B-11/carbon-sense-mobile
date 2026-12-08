@@ -82,46 +82,50 @@ class ChallengeBadgesPage extends StatelessWidget {
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       for (final badge in badges)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 14,
-                          ),
-                          decoration: BoxDecoration(
-                            color: badge.isEarned
-                                ? csSurface
-                                : Colors.transparent,
-                            borderRadius: csCardRadius,
-                          ),
-                          child: Column(
-                            children: [
-                              ChallengeBadgeCircle(badge: badge, size: 72),
-                              const SizedBox(height: 10),
-                              Text(
-                                badge.name,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: badge.isEarned ? csInk : csMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Expanded(
-                                child: Text(
-                                  badge.requirement,
-                                  maxLines: 3,
+                        Semantics(
+                          label: badgeSemanticLabel(badge),
+                          excludeSemantics: true,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badge.isEarned
+                                  ? csSurface
+                                  : Colors.transparent,
+                              borderRadius: csCardRadius,
+                            ),
+                            child: Column(
+                              children: [
+                                ChallengeBadgeCircle(badge: badge, size: 72),
+                                const SizedBox(height: 10),
+                                Text(
+                                  badge.name,
+                                  maxLines: 2,
                                   textAlign: TextAlign.center,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: csMuted,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: badge.isEarned ? csInk : csMuted,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Expanded(
+                                  child: Text(
+                                    badge.requirement,
+                                    maxLines: 3,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: csMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                     ],

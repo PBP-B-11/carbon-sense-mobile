@@ -13,11 +13,19 @@ class ChallengeDetailPage extends StatefulWidget {
     required this.item,
     required this.api,
     required this.activeProgress,
+    this.onChanged,
+    this.onSignIn,
   });
 
   final ChallengeItem item;
   final ChallengesApi api;
   final ActiveChallengeProgress? activeProgress;
+
+  /// Called after a join, check-in or leave so the list behind can refresh.
+  final VoidCallback? onChanged;
+
+  /// Opens the sign-in flow (Profil tab) for guests.
+  final VoidCallback? onSignIn;
 
   @override
   State<ChallengeDetailPage> createState() => _ChallengeDetailPageState();
@@ -25,16 +33,15 @@ class ChallengeDetailPage extends StatefulWidget {
 
 class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   bool _busy = false;
+  late ActiveChallengeProgress? _active = widget.activeProgress;
 
   String? get _token => AuthSession.token.value;
 
   bool get _isCurrentActive =>
-      widget.activeProgress != null &&
-      widget.activeProgress!.challengeId == widget.item.id;
+      _active != null && _active!.challengeId == widget.item.id;
 
   bool get _hasOtherActive =>
-      widget.activeProgress != null &&
-      widget.activeProgress!.challengeId != widget.item.id;
+      _active != null && _active!.challengeId != widget.item.id;
 
   Future<void> _runAction(Future<String> Function(String token) action) async {
     final token = _token;
@@ -51,13 +58,33 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       final message = await action(token);
       if (!mounted) return;
       showChallengeSnackBar(context, message);
-      Navigator.of(context).pop(true);
+      await _refresh(token);
     } on ChallengesApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
       if (mounted) showChallengeSnackBar(context, error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Re-reads the progress so this page reflects the action in place, then
+  /// lets the list refresh too. If the progress cannot be read the page would
+  /// show stale actions, so it closes and leaves the list to recover.
+  Future<void> _refresh(String token) async {
+    try {
+      final progress = await widget.api.fetchProgress(token);
+      if (!mounted) return;
+      setState(() => _active = progress.active);
+      widget.onChanged?.call();
+    } on ChallengesApiException {
+      widget.onChanged?.call();
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  void _signIn() {
+    Navigator.of(context).pop();
+    widget.onSignIn?.call();
   }
 
   Future<void> _confirmLeave() async {
@@ -69,7 +96,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
 
   Widget? _bottomBar(bool loggedIn) {
     final item = widget.item;
-    final active = widget.activeProgress;
+    final active = _active;
     if (!loggedIn) return null;
 
     final Widget actions;
@@ -105,7 +132,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
               height: 52,
               onPressed: () => _runAction((token) async {
                 final res = await widget.api.checkInChallenge(item.id, token);
-                return res.message;
+                return res.fullMessage;
               }),
             ),
           ),
@@ -154,7 +181,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final active = widget.activeProgress;
+    final active = _active;
     final loggedIn = _token != null && _token!.isNotEmpty;
 
     return Scaffold(
@@ -317,9 +344,22 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
                         borderRadius: csCardRadius,
                         border: Border.all(color: csBorderSubtle),
                       ),
-                      child: const Text(
-                        'Masuk melalui tab Profil untuk mengikuti tantangan ini.',
-                        style: TextStyle(color: csMuted),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Masuk untuk mengikuti tantangan ini.',
+                            style: TextStyle(color: csMuted),
+                          ),
+                          if (widget.onSignIn != null) ...[
+                            const SizedBox(height: 12),
+                            CsPrimaryButton(
+                              label: 'Masuk',
+                              height: 46,
+                              onPressed: _signIn,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                 ],
@@ -363,14 +403,9 @@ class _ProgressCard extends StatelessWidget {
 
   final ActiveChallengeProgress active;
 
-  static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-
-  String _dayLabel(int index) {
-    final start = DateTime.tryParse(active.startedAt);
-    if (start == null) return 'H${index + 1}';
-    final day = DateTime(start.year, start.month, start.day + index);
-    return _weekdays[day.weekday - 1];
-  }
+  /// Dots are numbered by challenge day. The server counts check-ins, not
+  /// calendar days, so a weekday label would be wrong after a missed day.
+  String _dayLabel(int index) => 'H${index + 1}';
 
   @override
   Widget build(BuildContext context) {

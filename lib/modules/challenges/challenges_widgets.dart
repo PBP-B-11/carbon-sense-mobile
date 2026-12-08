@@ -387,22 +387,26 @@ class BadgesPreviewCard extends StatelessWidget {
             children: [
               for (final badge in preview)
                 Expanded(
-                  child: Column(
-                    children: [
-                      ChallengeBadgeCircle(badge: badge, size: 56),
-                      const SizedBox(height: 6),
-                      Text(
-                        badge.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: badge.isEarned ? csInk : csMuted,
+                  child: Semantics(
+                    label: badgeSemanticLabel(badge),
+                    excludeSemantics: true,
+                    child: Column(
+                      children: [
+                        ChallengeBadgeCircle(badge: badge, size: 56),
+                        const SizedBox(height: 6),
+                        Text(
+                          badge.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: badge.isEarned ? csInk : csMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -525,6 +529,23 @@ class ChallengeTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Spoken description of a badge, since earned/locked is otherwise only shown
+/// through colour and the lock icon.
+String badgeSemanticLabel(ChallengeBadge badge) =>
+    '${badge.name}, ${badge.isEarned ? 'sudah didapat' : 'masih terkunci'}. '
+    '${badge.requirement}';
+
+/// Check-in result text, including newly earned badges.
+extension CheckInMessage on CheckInResult {
+  String get fullMessage {
+    final extras = <String>[
+      if (badgeEarned != null) 'Lencana baru: $badgeEarned',
+      if (streakBadges.isNotEmpty) 'Lencana streak: ${streakBadges.join(', ')}',
+    ];
+    return extras.isEmpty ? message : '$message\n${extras.join(' • ')}';
   }
 }
 
