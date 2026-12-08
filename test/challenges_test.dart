@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:carbon_sense_mobile/modules/challenges/challenges_page.dart';
-import 'package:carbon_sense_mobile/modules/challenges/challenges_widgets.dart';
+import 'package:carbon_sense_mobile/modules/challenges/screens/challenges_page.dart';
+import 'package:carbon_sense_mobile/modules/challenges/widgets/active_challenge_card.dart';
+import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_style.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/shared/cs_theme.dart';
 import 'package:flutter/material.dart';
