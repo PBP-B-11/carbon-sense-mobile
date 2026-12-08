@@ -95,3 +95,132 @@ class CsBackButton extends StatelessWidget {
     );
   }
 }
+
+/// Circle with a dashed outline, used for locked badges and "today" markers.
+class CsDashedCircle extends StatelessWidget {
+  const CsDashedCircle({
+    super.key,
+    required this.size,
+    this.fill = csSunken,
+    this.dashColor = csBorderDefault,
+    this.child,
+  });
+
+  final double size;
+  final Color fill;
+  final Color dashColor;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _DashedCirclePainter(fill: fill, dashColor: dashColor),
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
+class _DashedCirclePainter extends CustomPainter {
+  _DashedCirclePainter({required this.fill, required this.dashColor});
+
+  final Color fill;
+  final Color dashColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2;
+    canvas.drawCircle(center, radius, Paint()..color = fill);
+
+    final stroke = Paint()
+      ..color = dashColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: radius - 1));
+    const dash = 4.0;
+    const gap = 3.5;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(metric.extractPath(distance, distance + dash), stroke);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCirclePainter old) =>
+      old.fill != fill || old.dashColor != dashColor;
+}
+
+/// Green primary button with the hard ink drop shadow from the Figma kit.
+class CsPrimaryButton extends StatelessWidget {
+  const CsPrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.height = 52,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final double height;
+
+  static const _green = Color(0xFF2C7A4B);
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final foreground = enabled ? Colors.white : csBorderDefault;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: enabled ? _green : csSunken,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: enabled
+              ? const [BoxShadow(color: csInk, offset: Offset(0, 4))]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onPressed,
+            child: SizedBox(
+              height: height,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 20, color: foreground),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Figtree',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

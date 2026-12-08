@@ -94,12 +94,17 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
 
     const destinations = [
-      ('Challenges', 'Eco-Challenges'),
+      ('Challenges', 'Tantangan hijau'),
       ('Komunitas', 'Ruang cerita hijau'),
       ('Tracker', 'Dashboard emisi'),
     ];
     for (final (tab, title) in destinations) {
-      await tester.tap(find.text(tab));
+      // Tracker dan Challenges memakai navigasi pil yang menamai tab Komunitas
+      // "Community".
+      final pill = find.byType(NavigationBar).evaluate().isEmpty;
+      await tester.tap(
+        find.text(pill && tab == 'Komunitas' ? 'Community' : tab),
+      );
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
       expect(find.text('Beranda'), findsNothing);

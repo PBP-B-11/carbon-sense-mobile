@@ -77,72 +77,55 @@ class ChallengeBadgesPage extends StatelessWidget {
                     crossAxisCount: 3,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 0.7,
+                    childAspectRatio: 0.54,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       for (final badge in badges)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: csSurface,
-                            borderRadius: csCardRadius,
-                            border: Border.all(
-                              color: badge.isEarned ? csInk : csBorderSubtle,
+                        Semantics(
+                          label: badgeSemanticLabel(badge),
+                          excludeSemantics: true,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 14,
                             ),
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 58,
-                                height: 58,
-                                decoration: BoxDecoration(
-                                  color: badge.isEarned ? csAmber : csSunken,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: badge.isEarned
-                                        ? csInk
-                                        : csBorderDefault,
-                                    width: badge.isEarned ? 2 : 1,
-                                  ),
-                                ),
-                                child: Icon(
-                                  badge.isEarned
-                                      ? challengeIconData(badge.icon)
-                                      : Icons.lock_outline,
-                                  size: 24,
-                                  color: badge.isEarned ? csInk : csMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                badge.name,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: badge.isEarned ? csInk : csMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Expanded(
-                                child: Text(
-                                  badge.requirement,
+                            decoration: BoxDecoration(
+                              color: badge.isEarned
+                                  ? csSurface
+                                  : Colors.transparent,
+                              borderRadius: csCardRadius,
+                            ),
+                            child: Column(
+                              children: [
+                                ChallengeBadgeCircle(badge: badge, size: 72),
+                                const SizedBox(height: 10),
+                                Text(
+                                  badge.name,
                                   maxLines: 2,
                                   textAlign: TextAlign.center,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    color: csMuted,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: badge.isEarned ? csInk : csMuted,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Expanded(
+                                  child: Text(
+                                    badge.requirement,
+                                    maxLines: 3,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: csMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                     ],

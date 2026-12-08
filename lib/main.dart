@@ -71,7 +71,12 @@ class _NavigationShellState extends State<_NavigationShell> {
       ),
     ),
     ProfilPage(client: widget.client),
-    ChallengesPage(client: widget.client),
+    ChallengesPage(
+      client: widget.client,
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
+    ),
     KomunitasPage(client: widget.client),
   ];
 
@@ -86,9 +91,11 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Profil dan Tracker memakai header dan navigasi pil dari design system.
+    // Profil, Tracker, dan Challenges memakai header sendiri dan navigasi pil
+    // dari design system.
     final page = _pages[_selectedIndex];
-    final usesPillNavigation = page is ProfilPage || page is TrackerPage;
+    final usesPillNavigation =
+        page is ProfilPage || page is TrackerPage || page is ChallengesPage;
 
     return Scaffold(
       appBar: usesPillNavigation
