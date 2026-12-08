@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import 'modules/beranda/beranda_page.dart';
 import 'modules/challenges/challenges_page.dart';
 import 'modules/komunitas/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
@@ -65,17 +64,13 @@ class _NavigationShell extends StatefulWidget {
 
 class _NavigationShellState extends State<_NavigationShell> {
   late final List<Widget> _pages = [
-    BerandaPage(client: widget.client),
     TrackerPage(
       client: widget.client,
       onSignIn: () => setState(
         () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
       ),
     ),
-    ProfilPage(
-      client: widget.client,
-      onHome: () => setState(() => _selectedIndex = 0),
-    ),
+    ProfilPage(client: widget.client),
     ChallengesPage(
       client: widget.client,
       onSignIn: () => setState(
@@ -86,7 +81,6 @@ class _NavigationShellState extends State<_NavigationShell> {
   ];
 
   static const _destinations = [
-    (Icons.home_outlined, 'Beranda'),
     (Icons.bar_chart, 'Tracker'),
     (Icons.person_outline, 'Profil'),
     (Icons.emoji_events_outlined, 'Challenges'),
@@ -150,7 +144,7 @@ class _NavigationShellState extends State<_NavigationShell> {
             padding: const EdgeInsets.all(6),
             child: Row(
               children: [
-                for (final index in const [1, 3, 4, 2])
+                for (final index in const [0, 2, 3, 1])
                   Expanded(
                     child: Semantics(
                       selected: index == _selectedIndex,
@@ -171,7 +165,7 @@ class _NavigationShellState extends State<_NavigationShell> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  index == 4
+                                  index == 3
                                       ? Icons.chat_bubble_outline
                                       : _destinations[index].$1,
                                   size: 19,
@@ -181,7 +175,7 @@ class _NavigationShellState extends State<_NavigationShell> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  index == 4
+                                  index == 3
                                       ? 'Community'
                                       : _destinations[index].$2,
                                   textAlign: TextAlign.center,

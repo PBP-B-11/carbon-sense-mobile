@@ -11,10 +11,9 @@ import 'profile_dialogs.dart';
 import 'profile_edit_page.dart';
 
 class ProfilPage extends StatefulWidget {
-  const ProfilPage({super.key, this.client, this.onHome});
+  const ProfilPage({super.key, this.client});
 
   final http.Client? client;
-  final VoidCallback? onHome;
 
   @override
   State<ProfilPage> createState() => _ProfilPageState();
@@ -391,12 +390,6 @@ class _ProfilPageState extends State<ProfilPage> {
             side: const BorderSide(color: profileInk, width: 1.5),
           ),
           child: const Text('Masuk'),
-        ),
-      if (widget.onHome != null)
-        IconButton(
-          tooltip: 'Beranda',
-          onPressed: widget.onHome,
-          icon: const Icon(Icons.home_outlined, color: profileInk),
         ),
     ],
   );
