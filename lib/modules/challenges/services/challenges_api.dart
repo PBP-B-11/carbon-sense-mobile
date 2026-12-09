@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../config.dart';
 import '../../../core/api_client.dart' show ApiException;
 import '../models/challenge_models.dart';
 
@@ -18,13 +19,7 @@ class ChallengesApi {
 
   final http.Client client;
 
-  static final _baseUrl = Uri.parse(
-    const String.fromEnvironment(
-      'CARBON_SENSE_API_URL',
-      defaultValue:
-          'https://faishal-falih-carbon-sense.pws.cs.ui.ac.id/api/v1/',
-    ),
-  );
+  static final _baseUrl = Uri.parse(apiBaseUrl);
 
   // ----------------------------------------------------------------- reading
 
