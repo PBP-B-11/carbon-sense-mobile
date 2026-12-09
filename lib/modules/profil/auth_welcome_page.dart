@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/cs_theme.dart';
 import 'profile_api.dart';
 import 'profile_auth_page.dart';
 import 'profile_auth_style.dart';
@@ -61,7 +62,8 @@ class _AuthWelcomePageState extends State<AuthWelcomePage> {
                     padding: EdgeInsets.symmetric(horizontal: gutter),
                     child: const Row(
                       children: [
-                        BackButton(color: profileInk),
+                        CsBackButton(),
+                        SizedBox(width: 12),
                         Expanded(child: AuthBrand()),
                       ],
                     ),

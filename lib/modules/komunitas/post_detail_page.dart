@@ -304,7 +304,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         appBar: AppBar(
           backgroundColor: csCanvas,
           leadingWidth: 76,
-          leading: const Center(child: CommunityBackButton()),
+          leading: const Center(child: CsBackButton()),
           title: Text('Postingan', style: csHeading(20)),
         ),
         body: SafeArea(

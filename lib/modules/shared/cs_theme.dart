@@ -76,6 +76,7 @@ class CsProgressBar extends StatelessWidget {
   }
 }
 
+/// Tombol kembali bulat dari design system.
 class CsBackButton extends StatelessWidget {
   const CsBackButton({super.key, this.onTap});
 
@@ -83,18 +84,22 @@ class CsBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap ?? () => Navigator.of(context).pop(),
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: csSurface,
-          shape: BoxShape.circle,
-          border: Border.all(color: csInk, width: 2),
+    return Tooltip(
+      message: 'Kembali',
+      child: InkWell(
+        // maybePop menghormati PopScope, misalnya saat sedang menyimpan.
+        onTap: onTap ?? () => Navigator.of(context).maybePop(),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: csSurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: csInk, width: 2),
+          ),
+          child: const Icon(Icons.chevron_left, color: csInk, size: 24),
         ),
-        child: const Icon(Icons.chevron_left, color: csInk, size: 24),
       ),
     );
   }

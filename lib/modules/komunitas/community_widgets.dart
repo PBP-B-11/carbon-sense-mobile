@@ -566,15 +566,6 @@ class CommunityMessage extends StatelessWidget {
   }
 }
 
-/// Tombol kembali bulat dari design system, diberi label untuk pembaca layar.
-class CommunityBackButton extends StatelessWidget {
-  const CommunityBackButton({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      const Tooltip(message: 'Kembali', child: CsBackButton());
-}
-
 /// Ajakan masuk untuk tamu, sama seperti di tab Challenges.
 class CommunityGuestBanner extends StatelessWidget {
   const CommunityGuestBanner({super.key, this.onSignIn});
