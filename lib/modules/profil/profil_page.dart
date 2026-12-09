@@ -332,11 +332,6 @@ class _ProfilPageState extends State<ProfilPage> {
                                     'Kota domisili',
                                     canEdit ? _pickCity : null,
                                   ),
-                                  (
-                                    Icons.notifications_none,
-                                    'Notifikasi',
-                                    null,
-                                  ),
                                 ]),
                                 const SizedBox(height: 20),
                                 _menu('Akun', [
