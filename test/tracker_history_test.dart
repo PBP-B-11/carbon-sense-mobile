@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:carbon_sense_mobile/core/api_client.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_api.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_history.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_style.dart';
+import 'package:carbon_sense_mobile/modules/tracker/screens/history_page.dart';
+import 'package:carbon_sense_mobile/modules/tracker/services/tracker_api.dart';
+import 'package:carbon_sense_mobile/modules/tracker/utils/format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
