@@ -31,6 +31,7 @@ class _PostFormPageState extends State<PostFormPage> {
   /// Sama dengan batas di server.
   static const _maxLength = 1000;
 
+  final _formKey = GlobalKey<FormState>();
   late final _content = TextEditingController(text: widget.post?.content);
   late PostCategory _category = widget.post?.category ?? PostCategory.tips;
   late NewsArticle? _article = widget.article;
@@ -75,7 +76,17 @@ class _PostFormPageState extends State<PostFormPage> {
     }
   }
 
+  /// Isi boleh kosong hanya untuk postingan berita.
+  String? _validateContent(String? value) {
+    if (_isNews || _article != null) return null;
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Isi postingan tidak boleh kosong.';
+    if (text.length > _maxLength) return 'Maksimal $_maxLength karakter.';
+    return null;
+  }
+
   Future<void> _send() async {
+    if (!(_formKey.currentState?.validate() ?? true)) return;
     final token = AuthSession.token.value;
     if (token == null) {
       setState(() => _error = 'Silakan masuk di tab Profil terlebih dahulu.');
@@ -228,25 +239,29 @@ class _PostFormPageState extends State<PostFormPage> {
           style: communityText(13, weight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: _content,
-          enabled: !_sending,
-          minLines: 8,
-          maxLines: null,
-          maxLength: _maxLength,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          style: communityText(16),
-          decoration: InputDecoration(
-            hintText: _isNews || _article != null
-                ? 'Tambahkan komentarmu (opsional)'
-                : 'Bagikan tips atau mulai diskusi',
-            hintStyle: communityText(16, color: csMuted),
-            filled: true,
-            fillColor: csSurface,
-            enabledBorder: border(1.5),
-            disabledBorder: border(1.5),
-            focusedBorder: border(2),
+        Form(
+          key: _formKey,
+          child: TextFormField(
+            controller: _content,
+            validator: _validateContent,
+            enabled: !_sending,
+            minLines: 8,
+            maxLines: null,
+            maxLength: _maxLength,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            style: communityText(16),
+            decoration: InputDecoration(
+              hintText: _isNews || _article != null
+                  ? 'Tambahkan komentarmu (opsional)'
+                  : 'Bagikan tips atau mulai diskusi',
+              hintStyle: communityText(16, color: csMuted),
+              filled: true,
+              fillColor: csSurface,
+              enabledBorder: border(1.5),
+              disabledBorder: border(1.5),
+              focusedBorder: border(2),
+            ),
           ),
         ),
         if (!_editing) ...[const SizedBox(height: 16), ..._attachment()],
