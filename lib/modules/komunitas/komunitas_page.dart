@@ -11,9 +11,12 @@ import 'post_detail_page.dart';
 import 'post_form_page.dart';
 
 class KomunitasPage extends StatefulWidget {
-  const KomunitasPage({super.key, this.client});
+  const KomunitasPage({super.key, this.client, this.onSignIn});
 
   final http.Client? client;
+
+  /// Membuka tab Profil untuk masuk.
+  final VoidCallback? onSignIn;
 
   @override
   State<KomunitasPage> createState() => _KomunitasPageState();
@@ -179,7 +182,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
   Future<void> _toggleLike(CommunityPost post) async {
     final token = AuthSession.token.value;
     if (token == null) {
-      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      showSignInPrompt(context, widget.onSignIn);
       return;
     }
     if (!_pendingLikes.add(post.id)) return;
@@ -218,10 +221,21 @@ class _KomunitasPageState extends State<KomunitasPage> {
   }
 
   void _openDetail(CommunityPost post) {
+    final onSignIn = widget.onSignIn;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            PostDetailPage(api: _api, post: post, onPostChanged: _replacePost),
+        builder: (detail) => PostDetailPage(
+          api: _api,
+          post: post,
+          onPostChanged: _replacePost,
+          // Tutup detail dulu supaya tab Profil terlihat.
+          onSignIn: onSignIn == null
+              ? null
+              : () {
+                  Navigator.of(detail).pop();
+                  onSignIn();
+                },
+        ),
       ),
     );
   }
@@ -229,7 +243,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
   /// [article] diisi saat membagikan berita.
   Future<void> _openPostForm([NewsArticle? article]) async {
     if (AuthSession.token.value == null) {
-      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      showSignInPrompt(context, widget.onSignIn);
       return;
     }
     final post = await Navigator.of(context).push<CommunityPost>(
@@ -312,7 +326,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
   void _notify(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: communitySnackText(message)));
   }
 
   /// Token kedaluwarsa dihapus; listener lalu memuat ulang feed sebagai tamu.
@@ -337,25 +351,27 @@ class _KomunitasPageState extends State<KomunitasPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        _backgroundCircle(),
-        SafeArea(
-          bottom: false,
-          // Selebar halaman Profil agar tetap rapi di layar lebar.
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Stack(
-                children: [
-                  _list(),
-                  Positioned(right: 20, bottom: 16, child: _writeButton()),
-                ],
+    return CommunityTheme(
+      child: Stack(
+        children: [
+          _backgroundCircle(),
+          SafeArea(
+            bottom: false,
+            // Selebar halaman Profil agar tetap rapi di layar lebar.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Stack(
+                  children: [
+                    _list(),
+                    Positioned(right: 20, bottom: 16, child: _writeButton()),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -408,6 +424,10 @@ class _KomunitasPageState extends State<KomunitasPage> {
               onToggleSearch: _toggleSearch,
             ),
             const SizedBox(height: 16),
+            if (AuthSession.token.value == null) ...[
+              CommunityGuestBanner(onSignIn: widget.onSignIn),
+              const SizedBox(height: 16),
+            ],
             if (_searching) ...[
               CommunitySearchField(
                 controller: _searchController,

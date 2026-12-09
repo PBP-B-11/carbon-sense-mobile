@@ -77,7 +77,12 @@ class _NavigationShellState extends State<_NavigationShell> {
         () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
       ),
     ),
-    KomunitasPage(client: widget.client),
+    KomunitasPage(
+      client: widget.client,
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
+    ),
   ];
 
   static const _destinations = [

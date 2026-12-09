@@ -143,31 +143,42 @@ class _PostFormPageState extends State<PostFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_dirty && !_sending,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_sending) _confirmDiscard();
-      },
-      child: Scaffold(
-        backgroundColor: csCanvas,
-        appBar: AppBar(
+    return CommunityTheme(
+      child: PopScope(
+        canPop: !_dirty && !_sending,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !_sending) _confirmDiscard();
+        },
+        child: Scaffold(
           backgroundColor: csCanvas,
-          leading: IconButton(
-            tooltip: 'Tutup',
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close, color: csInk),
+          appBar: AppBar(
+            backgroundColor: csCanvas,
+            leadingWidth: 76,
+            leading: Center(
+              child: IconButton(
+                tooltip: 'Tutup',
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(44, 44),
+                  backgroundColor: csSurface,
+                  foregroundColor: csInk,
+                  side: const BorderSide(color: csInk, width: 2),
+                ),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+            title: Text(
+              _editing ? 'Edit postingan' : 'Tulis postingan',
+              style: csHeading(20),
+            ),
           ),
-          title: Text(
-            _editing ? 'Edit postingan' : 'Tulis postingan',
-            style: csHeading(20),
-          ),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(child: _fields()),
-              _sendBar(),
-            ],
+          body: SafeArea(
+            child: Column(
+              children: [
+                Expanded(child: _fields()),
+                _sendBar(),
+              ],
+            ),
           ),
         ),
       ),
@@ -312,7 +323,7 @@ class _PostFormPageState extends State<PostFormPage> {
         child: TextButton(
           onPressed: _sending ? null : () => setState(() => _article = null),
           style: TextButton.styleFrom(foregroundColor: csDanger),
-          child: const Text('Batalkan Berita'),
+          child: const Text('Batalkan berita'),
         ),
       ),
     ];

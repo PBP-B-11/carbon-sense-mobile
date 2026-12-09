@@ -21,6 +21,32 @@ TextStyle communityText(
   color: color,
 );
 
+/// Menyamakan font bawaan widget Material (tombol, dsb.) dengan design system:
+/// Figtree, dan tebal untuk label tombol.
+class CommunityTheme extends StatelessWidget {
+  const CommunityTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme.apply(fontFamily: 'Figtree');
+    return Theme(
+      data: theme.copyWith(
+        textTheme: text.copyWith(
+          labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Isi snackbar. Warnanya terang karena latar snackbar gelap.
+Widget communitySnackText(String message) =>
+    Text(message, style: communityText(14, color: csSurface));
+
 const _months = [
   'Jan',
   'Feb',
@@ -311,7 +337,7 @@ class PostCard extends StatelessWidget {
               ),
               Text(
                 '${post.category.label} · ${timeAgo(post.createdAt)}'
-                '${post.isEdited ? ' · edited' : ''}',
+                '${post.isEdited ? ' · diedit' : ''}',
                 style: communityText(12, color: csMuted),
               ),
             ],
@@ -421,7 +447,7 @@ class CommentTile extends StatelessWidget {
                     ),
                     Text(
                       '${timeAgo(comment.createdAt)}'
-                      '${comment.isEdited ? ' · edited' : ''}',
+                      '${comment.isEdited ? ' · diedit' : ''}',
                       style: communityText(12, color: csMuted),
                     ),
                   ],
@@ -488,22 +514,24 @@ Future<bool> confirmDestructive(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: csSurface,
-      title: Text(title, style: csHeading(20)),
-      content: Text(message, style: communityText(14)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          style: TextButton.styleFrom(foregroundColor: csInk),
-          child: Text(cancelLabel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: TextButton.styleFrom(foregroundColor: csDanger),
-          child: Text(confirmLabel),
-        ),
-      ],
+    builder: (context) => CommunityTheme(
+      child: AlertDialog(
+        backgroundColor: csSurface,
+        title: Text(title, style: csHeading(20)),
+        content: Text(message, style: communityText(14)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(foregroundColor: csInk),
+            child: Text(cancelLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: csDanger),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
     ),
   );
   return confirmed == true;
@@ -542,4 +570,85 @@ class CommunityMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tombol kembali bulat dari design system, diberi label untuk pembaca layar.
+class CommunityBackButton extends StatelessWidget {
+  const CommunityBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const Tooltip(message: 'Kembali', child: CsBackButton());
+}
+
+/// Ajakan masuk untuk tamu, sama seperti di tab Challenges.
+class CommunityGuestBanner extends StatelessWidget {
+  const CommunityGuestBanner({super.key, this.onSignIn});
+
+  /// Membuka tab Profil. Tombol disembunyikan jika `null`.
+  final VoidCallback? onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: csSurface,
+        borderRadius: csCardRadius,
+        border: Border.all(color: csInk, width: 2),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 21,
+                backgroundColor: csLichen,
+                foregroundColor: csInk,
+                child: Icon(Icons.lock_outline, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Masuk untuk ikut bercerita',
+                      style: communityText(14, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Masuk agar bisa menulis, menyukai, dan berkomentar.',
+                      style: communityText(12, color: csMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (onSignIn != null) ...[
+            const SizedBox(height: 14),
+            CsPrimaryButton(label: 'Masuk', height: 46, onPressed: onSignIn),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pesan saat tamu mencoba aksi yang butuh akun.
+void showSignInPrompt(BuildContext context, VoidCallback? onSignIn) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: communitySnackText(
+          'Silakan masuk di tab Profil terlebih dahulu.',
+        ),
+        // Tanpa ini, snackbar bertombol tidak hilang sendiri.
+        persist: false,
+        action: onSignIn == null
+            ? null
+            : SnackBarAction(label: 'Masuk', onPressed: onSignIn),
+      ),
+    );
 }
