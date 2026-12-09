@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/api_client.dart';
 import '../shared/auth_session.dart';
+import '../shared/cs_theme.dart';
 import 'tracker_api.dart';
 import 'tracker_dashboard.dart';
 import 'tracker_form.dart';
@@ -236,11 +237,11 @@ class _TrackerPageState extends State<TrackerPage> {
   Widget _header() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Modul 1, Carbon Tracker', style: trackerEyebrow()),
+      Text('Modul 1, Carbon Tracker', style: csEyebrow()),
       const SizedBox(height: 4),
       Semantics(
         header: true,
-        child: Text('Dashboard emisi', style: trackerHeading(34)),
+        child: Text('Dashboard emisi', style: csHeading(34)),
       ),
     ],
   );

@@ -111,13 +111,7 @@ class CommunityHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Modul 4, Green Community',
-          style: csHeading(
-            15,
-            color: csBrand,
-          ).copyWith(fontStyle: FontStyle.italic),
-        ),
+        Text('Modul 4, Green Community', style: csEyebrow()),
         const SizedBox(height: 4),
         Semantics(
           header: true,

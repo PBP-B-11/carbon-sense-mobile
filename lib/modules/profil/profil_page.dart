@@ -364,16 +364,8 @@ class _ProfilPageState extends State<ProfilPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Modul 2, Profil dan Udara',
-              style: TextStyle(
-                fontFamily: 'Fraunces',
-                fontSize: 14,
-                fontStyle: FontStyle.italic,
-                color: csBrand,
-              ),
-            ),
-            const SizedBox(height: 5),
+            Text('Modul 2, Profil dan Udara', style: csEyebrow()),
+            const SizedBox(height: 4),
             Semantics(
               header: true,
               child: Text('Profil', style: csHeading(34)),

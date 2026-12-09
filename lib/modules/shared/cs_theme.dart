@@ -39,6 +39,10 @@ TextStyle csHeading(double size, {Color color = csInk}) => TextStyle(
   color: color,
 );
 
+/// Label miring di atas judul halaman, misalnya "Modul 4, Green Community".
+TextStyle csEyebrow() =>
+    csHeading(15, color: csBrand).copyWith(fontStyle: FontStyle.italic);
+
 class CsProgressBar extends StatelessWidget {
   const CsProgressBar({super.key, required this.percent});
 
