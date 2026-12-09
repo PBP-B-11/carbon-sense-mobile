@@ -43,6 +43,22 @@ TextStyle csHeading(double size, {Color color = csInk}) => TextStyle(
 TextStyle csEyebrow() =>
     csHeading(15, color: csBrand).copyWith(fontStyle: FontStyle.italic);
 
+/// Membatasi lebar isi halaman agar tetap rapi di layar lebar.
+class CsPageWidth extends StatelessWidget {
+  const CsPageWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: SizedBox(width: double.infinity, child: child),
+    ),
+  );
+}
+
 class CsProgressBar extends StatelessWidget {
   const CsProgressBar({super.key, required this.percent});
 

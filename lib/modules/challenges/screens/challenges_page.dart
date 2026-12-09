@@ -223,42 +223,44 @@ class _ChallengesPageState extends State<ChallengesPage> {
         _backgroundCircle(),
         SafeArea(
           bottom: false,
-          child: RefreshIndicator(
-            onRefresh: () => _reload(silent: true),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-              children: [
-                ChallengesHeader(onBadges: _openBadges),
-                const SizedBox(height: 16),
-                if (_notice != null) ...[
-                  ChallengeNoticeCard(message: _notice!, onRetry: _reload),
-                  const SizedBox(height: 12),
+          child: CsPageWidth(
+            child: RefreshIndicator(
+              onRefresh: () => _reload(silent: true),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                children: [
+                  ChallengesHeader(onBadges: _openBadges),
+                  const SizedBox(height: 16),
+                  if (_notice != null) ...[
+                    ChallengeNoticeCard(message: _notice!, onRetry: _reload),
+                    const SizedBox(height: 12),
+                  ],
+                  ..._accountSection(),
+                  if (_badges.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    BadgesPreviewCard(badges: _badges, onSeeAll: _openBadges),
+                  ],
+                  const SizedBox(height: 22),
+                  Text('Tantangan tersedia', style: csHeading(20)),
+                  const SizedBox(height: 10),
+                  ChallengeFilterBar(
+                    searchController: _searchController,
+                    category: _category,
+                    sort: _sort,
+                    onSearch: _reload,
+                    onCategoryChanged: (value) {
+                      setState(() => _category = value);
+                      _reload();
+                    },
+                    onSortChanged: (value) {
+                      setState(() => _sort = value);
+                      _reload();
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  ..._catalogue(),
                 ],
-                ..._accountSection(),
-                if (_badges.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  BadgesPreviewCard(badges: _badges, onSeeAll: _openBadges),
-                ],
-                const SizedBox(height: 22),
-                Text('Tantangan tersedia', style: csHeading(20)),
-                const SizedBox(height: 10),
-                ChallengeFilterBar(
-                  searchController: _searchController,
-                  category: _category,
-                  sort: _sort,
-                  onSearch: _reload,
-                  onCategoryChanged: (value) {
-                    setState(() => _category = value);
-                    _reload();
-                  },
-                  onSortChanged: (value) {
-                    setState(() => _sort = value);
-                    _reload();
-                  },
-                ),
-                const SizedBox(height: 14),
-                ..._catalogue(),
-              ],
+              ),
             ),
           ),
         ),
