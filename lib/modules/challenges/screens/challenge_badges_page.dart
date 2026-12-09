@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
@@ -32,7 +34,7 @@ class ChallengeBadgesPage extends StatelessWidget {
                     const SizedBox(height: 20),
                     Text('Sudah didapat & terkunci', style: csHeading(18)),
                     const SizedBox(height: 12),
-                    _badgeGrid(),
+                    _badgeGrid(context),
                   ],
                 ),
               ),
@@ -68,12 +70,16 @@ class ChallengeBadgesPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '$earnedCount dari ${badges.length} didapat',
-                style: csHeading(18),
+              // Expanded lets the title wrap instead of overflowing when the
+              // user has a large text size.
+              Expanded(
+                child: Text(
+                  '$earnedCount dari ${badges.length} didapat',
+                  style: csHeading(18),
+                ),
               ),
+              const SizedBox(width: 12),
               Text(
                 '$points poin',
                 style: const TextStyle(
@@ -91,33 +97,54 @@ class ChallengeBadgesPage extends StatelessWidget {
     );
   }
 
-  Widget _badgeGrid() {
-    return GridView.count(
-      crossAxisCount: 3,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.54,
-      // The grid sits inside a ListView, so it must size itself and let the
-      // ListView do the scrolling.
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [
-        for (final badge in badges)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-            decoration: BoxDecoration(
-              // Only earned badges get a card; locked ones stay plain.
-              color: badge.isEarned ? csSurface : Colors.transparent,
-              borderRadius: csCardRadius,
-            ),
-            child: ChallengeBadgeItem(
-              badge: badge,
-              circleSize: 72,
-              nameSize: 13,
-              showRequirement: true,
-            ),
-          ),
-      ],
+  Widget _badgeGrid(BuildContext context) {
+    // Each cell is as tall as its content needs. With a large text size the
+    // fixed aspect ratio alone would cut off the requirement text.
+    final textScaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const columns = 3;
+        const crossSpacing = 10.0;
+        final cellWidth =
+            (constraints.maxWidth - (columns - 1) * crossSpacing) / columns;
+        // Normal look: width / 0.54. Never smaller than what the text needs:
+        // padding, circle and gaps (114) plus the name (2 lines) and the
+        // requirement (3 lines), which grow with the text size.
+        final cellHeight = math.max(
+          cellWidth / 0.54,
+          114 + textScaler.scale(90),
+        );
+        return GridView.count(
+          crossAxisCount: columns,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: crossSpacing,
+          childAspectRatio: cellWidth / cellHeight,
+          // The grid sits inside a ListView, so it must size itself and let
+          // the ListView do the scrolling.
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (final badge in badges)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  // Only earned badges get a card; locked ones stay plain.
+                  color: badge.isEarned ? csSurface : Colors.transparent,
+                  borderRadius: csCardRadius,
+                ),
+                child: ChallengeBadgeItem(
+                  badge: badge,
+                  circleSize: 72,
+                  nameSize: 13,
+                  showRequirement: true,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

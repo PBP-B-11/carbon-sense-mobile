@@ -7,6 +7,7 @@ import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
+import '../services/expired_session.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_badge_widgets.dart';
 import '../widgets/challenge_filters.dart';
@@ -52,6 +53,11 @@ class _ChallengesPageState extends State<ChallengesPage> {
   List<ChallengeBadge> _badges = const [];
   UserChallengeProgress? _progress;
 
+  /// The token ([null] for a guest) that [_badges] and [_progress] belong to.
+  /// When the user signs out or switches account, that data is cleared first,
+  /// so a failed request can never leave the previous user's data on screen.
+  String? _dataToken;
+
   /// Counts loads. When two overlap, only the newest may update the screen.
   int _latestLoadId = 0;
 
@@ -83,9 +89,17 @@ class _ChallengesPageState extends State<ChallengesPage> {
   Future<void> _reload({bool silent = false}) async {
     if (!mounted) return;
     final loadId = ++_latestLoadId;
+    final sentToken = _token; // the token this load authenticates with
+    final owner = _isLoggedIn ? sentToken : null;
     setState(() {
       if (!silent) _loading = true;
       _error = null;
+      if (_dataToken != owner) {
+        // Another account (or none) than the one the data was loaded for.
+        _badges = const [];
+        _progress = null;
+        _dataToken = owner;
+      }
     });
 
     try {
@@ -113,6 +127,16 @@ class _ChallengesPageState extends State<ChallengesPage> {
       });
     } on ApiException catch (error) {
       if (!mounted || loadId != _latestLoadId) return;
+      if (error.statusCode == 401 &&
+          sentToken != null &&
+          sentToken.isNotEmpty &&
+          sentToken == _token) {
+        // The saved token was revoked. These endpoints are public, but the
+        // server rejects a bad token even so: sign out, which triggers a
+        // fresh load as a guest instead of leaving a dead-end error.
+        await expireSession();
+        return;
+      }
       setState(() {
         // After an action the old list is still fine to show.
         if (silent && _challenges.isNotEmpty) {
@@ -128,7 +152,9 @@ class _ChallengesPageState extends State<ChallengesPage> {
   Future<_Loaded<List<ChallengeBadge>>> _loadBadges() async {
     try {
       return _Loaded(await _api.getBadges(token: _token));
-    } on ApiException {
+    } on ApiException catch (error) {
+      // An expired token is handled by _reload (sign out), not hidden here.
+      if (error.statusCode == 401 && _isLoggedIn) rethrow;
       return const _Loaded.failed();
     }
   }
@@ -141,7 +167,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
     } on ApiException catch (error) {
       if (error.statusCode == 401) {
         // The saved token expired: sign out. That triggers a fresh load.
-        await AuthSession.set(null);
+        await expireSession();
         return const _Loaded(null);
       }
       // Keep what we already know about the user's progress.
@@ -165,7 +191,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       await action(token);
       await _reload(silent: true);
     } on ApiException catch (error) {
-      if (error.statusCode == 401) await AuthSession.set(null);
+      if (error.statusCode == 401) await expireSession();
       _notify(error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -283,9 +309,9 @@ class _ChallengesPageState extends State<ChallengesPage> {
         const SizedBox(height: 20),
       ],
       Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('Tantangan saya', style: csHeading(20)),
+          Expanded(child: Text('Tantangan saya', style: csHeading(20))),
+          const SizedBox(width: 12),
           Text(
             active == null ? '0 aktif' : '1 aktif',
             style: const TextStyle(

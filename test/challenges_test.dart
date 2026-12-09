@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HandshakeException;
 
+import 'package:carbon_sense_mobile/modules/challenges/models/challenge_models.dart';
+import 'package:carbon_sense_mobile/modules/challenges/screens/challenge_badges_page.dart';
 import 'package:carbon_sense_mobile/modules/challenges/screens/challenges_page.dart';
 import 'package:carbon_sense_mobile/modules/challenges/widgets/active_challenge_card.dart';
+import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_progress_card.dart';
 import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_style.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/shared/cs_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -745,6 +750,433 @@ void main() {
     await pumpGuest(tester, client);
     expect(find.text('Respons server tidak dapat dibaca.'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('A revoked token on the public list signs out into guest mode', (
+    tester,
+  ) async {
+    // The server rejects a bad token with 401 even on public endpoints.
+    final requests = <bool>[]; // did each challenges request carry a token?
+    final client = MockClient((request) async {
+      final hasToken = request.headers.containsKey('Authorization');
+      if (request.url.path == '/api/v1/challenges/') requests.add(hasToken);
+      if (hasToken) return jsonResponse({'detail': 'Invalid token.'}, 401);
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    AuthSession.token.value = 'revoked-token';
+    await pumpGuest(tester, client);
+
+    expect(AuthSession.token.value, isNull);
+    expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+    expect(find.text('Sesi berakhir. Silakan masuk lagi.'), findsNothing);
+    expect(find.text('Pekan Tanpa Kendaraan Pribadi'), findsOneWidget);
+    // One rejected attempt with the token, then exactly one guest reload.
+    expect(requests, [true, false]);
+  });
+
+  testWidgets('A token revoked mid-session is cleared on pull to refresh', (
+    tester,
+  ) async {
+    var revoked = false;
+    final client = MockClient((request) async {
+      final hasToken = request.headers.containsKey('Authorization');
+      if (revoked && hasToken) {
+        return jsonResponse({'detail': 'Invalid token.'}, 401);
+      }
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        '/api/v1/challenges/progress/' => jsonResponse(progressJson()),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    await pumpChallenges(tester, client);
+    expect(find.text('Tantangan saya'), findsOneWidget);
+
+    revoked = true;
+    await tester.fling(
+      find.byType(Scrollable).first,
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(AuthSession.token.value, isNull);
+    expect(find.text('Tantangan saya'), findsNothing);
+    expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+  });
+
+  testWidgets('A guest 401 does not sign out or loop', (tester) async {
+    // Without a token there is nothing to sign out of: show the error once.
+    var calls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/challenges/') calls++;
+      return jsonResponse({'detail': 'Authentication required.'}, 401);
+    });
+    await pumpGuest(tester, client);
+
+    expect(calls, 1);
+    expect(
+      find.text('Silakan masuk terlebih dahulu untuk mengakses fitur ini.'),
+      findsOneWidget,
+    );
+    expect(find.text('Coba lagi'), findsOneWidget);
+  });
+
+  testWidgets('A TLS error shows the retry card instead of a spinner', (
+    tester,
+  ) async {
+    // IOClient does not wrap HandshakeException (captive-portal Wi-Fi, wrong
+    // device clock), so it used to leave the spinner running forever.
+    var fail = true;
+    final client = MockClient((request) async {
+      if (fail) throw const HandshakeException('bad certificate');
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    await pumpGuest(tester, client);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Koneksi gagal. Periksa internet dan coba lagi.'),
+      findsOneWidget,
+    );
+
+    fail = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pekan Tanpa Kendaraan Pribadi'), findsOneWidget);
+  });
+
+  testWidgets('A successful join with an odd message still reloads', (
+    tester,
+  ) async {
+    var joined = false;
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/api/v1/challenges/') {
+        return jsonResponse([
+          {...sampleChallenges[0], 'is_joined': joined},
+        ]);
+      }
+      if (path == '/api/v1/challenges/badges/') {
+        return jsonResponse(sampleBadges);
+      }
+      if (path == '/api/v1/challenges/progress/') {
+        return jsonResponse(progressJson(joined: joined, doneDays: 0));
+      }
+      if (path == '/api/v1/challenges/$challengeId/join/') {
+        joined = true;
+        return jsonResponse({'message': 123}); // not text
+      }
+      return jsonResponse({'error': 'not found'}, 404);
+    });
+    await pumpChallenges(tester, client);
+    expect(find.text('0 aktif'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Ikuti'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Ikuti'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Berhasil mengikuti tantangan.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('1 aktif'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('1 aktif'), findsOneWidget);
+  });
+
+  testWidgets('A successful check-in with an odd body still reloads', (
+    tester,
+  ) async {
+    var checked = false;
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/api/v1/challenges/') {
+        return jsonResponse([
+          {...sampleChallenges[0], 'is_joined': true},
+        ]);
+      }
+      if (path == '/api/v1/challenges/badges/') {
+        return jsonResponse(sampleBadges);
+      }
+      if (path == '/api/v1/challenges/progress/') {
+        return jsonResponse(progressJson(checkedToday: checked));
+      }
+      if (path == '/api/v1/challenges/$challengeId/checkin/') {
+        checked = true;
+        return jsonResponse({'message': 123, 'data': 'oops'});
+      }
+      return jsonResponse({'error': 'not found'}, 404);
+    });
+    await pumpChallenges(tester, client);
+
+    await tapCheckIn(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Check-in berhasil.'), findsOneWidget);
+    // The reload ran, so the button now reflects the server state.
+    expect(find.text('Sudah check-in hari ini'), findsOneWidget);
+  });
+
+  for (final failing in ['badges', 'list']) {
+    testWidgets('Sign-out never keeps the previous user\'s data ($failing '
+        'request fails)', (tester) async {
+      var guestFails = false;
+      final client = MockClient((request) async {
+        final isGuest = !request.headers.containsKey('Authorization');
+        if (isGuest && guestFails) {
+          final path = request.url.path;
+          if ((failing == 'badges' && path.endsWith('/badges/')) ||
+              (failing == 'list' && path == '/api/v1/challenges/')) {
+            return jsonResponse({'error': 'boom'}, 500);
+          }
+        }
+        return switch (request.url.path) {
+          '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+          '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+          '/api/v1/challenges/progress/' => jsonResponse(progressJson()),
+          _ => jsonResponse({'error': 'not found'}, 404),
+        };
+      });
+      await pumpChallenges(tester, client);
+      // The signed-in user sees their badges and points.
+      expect(find.text('Komuter Hijau'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+
+      guestFails = true;
+      AuthSession.token.value = null; // sign out
+      await tester.pumpAndSettle();
+
+      // A guest on a shared device must not see the previous user's badges.
+      expect(find.text('Komuter Hijau'), findsNothing);
+      expect(find.text('120'), findsNothing);
+      expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+    });
+  }
+
+  testWidgets('A silent reload keeps the same user\'s data when it fails', (
+    tester,
+  ) async {
+    var down = false;
+    final client = MockClient((request) async {
+      if (down && request.url.path.endsWith('/badges/')) {
+        return jsonResponse({'error': 'boom'}, 500);
+      }
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        '/api/v1/challenges/progress/' => jsonResponse(progressJson()),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    await pumpChallenges(tester, client);
+    expect(find.text('Komuter Hijau'), findsOneWidget);
+
+    down = true;
+    await tester.fling(
+      find.byType(Scrollable).first,
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    // Same account: the notice appears and the badges already loaded stay
+    // (they moved further down, so scroll to them).
+    expect(find.textContaining('Sebagian data gagal'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Komuter Hijau'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Komuter Hijau'), findsOneWidget);
+  });
+
+  // ---- Layout: narrow screens and large text must not overflow.
+
+  /// The test font draws every letter as a wide square, which exaggerates
+  /// overflows. Load the app's real fonts so layout tests match a phone.
+  Future<void> loadAppFonts() async {
+    for (final family in ['Fraunces', 'Figtree']) {
+      final loader = FontLoader(family)
+        ..addFont(rootBundle.load('assets/fonts/$family.ttf'));
+      await loader.load();
+    }
+  }
+
+  void useScreen(WidgetTester tester, {double width = 390, double scale = 1}) {
+    tester.view.physicalSize = Size(width, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+  }
+
+  testWidgets('Seven day dots fit on a 320dp wide screen', (tester) async {
+    await loadAppFonts();
+    useScreen(tester, width: 320);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: ChallengeProgressCard(
+              active: ActiveChallengeProgress(
+                challengeId: challengeId,
+                title: 'x',
+                doneDays: 3,
+                totalDays: 7,
+                percent: 42,
+                checkedToday: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (var day = 1; day <= 7; day++) {
+      expect(find.text('H$day'), findsOneWidget);
+    }
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('Badges summary wraps at text scale $scale', (tester) async {
+      await loadAppFonts();
+      useScreen(tester, scale: scale);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChallengeBadgesPage(
+            badges: [for (final b in sampleBadges) ChallengeBadge.fromJson(b)],
+            points: 12500,
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('12500 poin'), findsOneWidget);
+    });
+
+    testWidgets('Signed-in page has no overflow at text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, width: 320, scale: scale);
+      await pumpChallenges(
+        tester,
+        activeClient(doneDays: 3, startedAt: '2026-11-29'),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ActiveChallengeCard), findsOneWidget);
+    });
+  }
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('Detail page has no overflow at 320dp, text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, width: 320, scale: scale);
+      await pumpChallenges(
+        tester,
+        activeClient(doneDays: 3, startedAt: '2026-11-29'),
+      );
+      await tester.ensureVisible(find.byType(ActiveChallengeCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ActiveChallengeCard));
+      await tester.pumpAndSettle();
+
+      // The progress card sits below the tall hero, so scroll down to it.
+      await tester.scrollUntilVisible(
+        find.byType(ChallengeProgressCard),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ChallengeProgressCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in [1.3, 1.5, 2.0]) {
+    testWidgets('Badge requirement text is not cut off at text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, scale: scale);
+      const requirement =
+          'Check-in 7 hari berturut-turut tanpa terlewat satu hari pun';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChallengeBadgesPage(
+            badges: [
+              for (var i = 0; i < 6; i++)
+                ChallengeBadge.fromJson({
+                  'name': 'Hijau 7 hari',
+                  'requirement': requirement,
+                  'icon': 'flame',
+                  'earned_at': i < 2 ? '2026-11-29' : null,
+                }),
+            ],
+            points: 0,
+          ),
+        ),
+      );
+
+      // The grid cell gives the text a fixed height; the text must fit it.
+      final text = tester.renderObject<RenderParagraph>(
+        find.text(requirement).first,
+      );
+      final needed = text.getMaxIntrinsicHeight(text.size.width);
+      expect(text.size.height, greaterThanOrEqualTo(needed - 0.5));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('A failing secure storage still signs out on a revoked token', (
+    tester,
+  ) async {
+    // Clearing the saved token can throw (e.g. a broken Android keystore).
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (call) async {
+          if (call.method == 'delete') {
+            throw PlatformException(code: 'keystore', message: 'broken');
+          }
+          return null;
+        });
+    final client = MockClient((request) async {
+      if (request.headers.containsKey('Authorization')) {
+        return jsonResponse({'detail': 'Invalid token.'}, 401);
+      }
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    AuthSession.token.value = 'revoked-token';
+    await pumpGuest(tester, client);
+
+    expect(tester.takeException(), isNull);
+    expect(AuthSession.token.value, isNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+    expect(find.text('Pekan Tanpa Kendaraan Pribadi'), findsOneWidget);
   });
 
   testWidgets('Detail page switches to the guest view after sign-out', (

@@ -21,12 +21,14 @@ class ChallengeProgressCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${active.doneDays} dari ${active.totalDays} hari',
-                style: csHeading(18),
+              Expanded(
+                child: Text(
+                  '${active.doneDays} dari ${active.totalDays} hari',
+                  style: csHeading(18),
+                ),
               ),
+              const SizedBox(width: 12),
               Text('${active.percent}%', style: csHeading(18, color: csBrand)),
             ],
           ),
@@ -34,11 +36,18 @@ class ChallengeProgressCard extends StatelessWidget {
           CsProgressBar(percent: active.percent),
           if (showDays) ...[
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var day = 0; day < active.totalDays; day++) _dayDot(day),
-              ],
+            // The dots shrink on a narrow screen so 7 of them always fit.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final size = _dotSize(constraints.maxWidth);
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var day = 0; day < active.totalDays; day++)
+                      _dayDot(day, size),
+                  ],
+                );
+              },
             ),
           ],
         ],
@@ -48,42 +57,66 @@ class ChallengeProgressCard extends StatelessWidget {
 
   /// One day: a check mark if done, a dashed circle if it is today's turn,
   /// otherwise an empty grey circle. [day] starts at 0.
-  Widget _dayDot(int day) {
+  Widget _dayDot(int day, double size) {
     final isDone = day < active.doneDays;
     // The server counts check-ins, so the next day to do is `doneDays`.
     final isToday = day == active.doneDays && !active.checkedToday;
 
-    return Column(
-      children: [
-        if (isDone)
-          _dot(
-            color: csAmber,
-            border: Border.all(color: csInk, width: 2),
-            child: const Icon(Icons.check, size: 18, color: csInk),
-          )
-        else if (isToday)
-          const CsDashedCircle(size: 36, fill: csSurface, dashColor: csInk)
-        else
-          _dot(color: csSunken),
-        const SizedBox(height: 6),
-        // Labelled H1, H2, ... because the server counts check-ins, not
-        // calendar days, so weekday names would be wrong after a missed day.
-        Text(
-          'H${day + 1}',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-            color: isToday ? csInk : csMuted,
+    // The cell is exactly as wide as the dot, so a large text size can never
+    // widen the row; the label shrinks to fit instead.
+    return SizedBox(
+      width: size,
+      child: Column(
+        children: [
+          if (isDone)
+            _dot(
+              size: size,
+              color: csAmber,
+              border: Border.all(color: csInk, width: 2),
+              child: Icon(Icons.check, size: size / 2, color: csInk),
+            )
+          else if (isToday)
+            CsDashedCircle(size: size, fill: csSurface, dashColor: csInk)
+          else
+            _dot(size: size, color: csSunken),
+          const SizedBox(height: 6),
+          // Labelled H1, H2, ... because the server counts check-ins, not
+          // calendar days, so weekday names would be wrong after a missed day.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'H${day + 1}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                color: isToday ? csInk : csMuted,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _dot({required Color color, BoxBorder? border, Widget? child}) {
+  /// Normal dot size, shrunk when [available] width cannot fit every dot
+  /// with a small gap between them.
+  double _dotSize(double available) {
+    const normal = 36.0;
+    const minGap = 2.0;
+    final days = active.totalDays;
+    final fit = (available - (days - 1) * minGap) / days;
+    return fit.clamp(0.0, normal);
+  }
+
+  Widget _dot({
+    required double size,
+    required Color color,
+    BoxBorder? border,
+    Widget? child,
+  }) {
     return Container(
-      width: 36,
-      height: 36,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,

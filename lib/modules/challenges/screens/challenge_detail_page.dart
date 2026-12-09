@@ -7,6 +7,7 @@ import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
+import '../services/expired_session.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_dialogs.dart';
 import '../widgets/challenge_progress_card.dart';
@@ -99,7 +100,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       await _refreshProgress(token);
     } on ApiException catch (error) {
       // 401 = the saved token expired, so sign the user out.
-      if (error.statusCode == 401) await AuthSession.set(null);
+      if (error.statusCode == 401) await expireSession();
       if (mounted) {
         showCsSnackBar(context, title: error.message, isError: true);
       }
@@ -326,11 +327,18 @@ class _ChallengeHero extends StatelessWidget {
                 size: 52,
                 color: csLichen,
               ),
-              CsPill(
-                '+${item.points} poin',
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
+              // Flexible + FittedBox: the pill shrinks instead of overflowing
+              // next to the icon on a narrow screen with large text.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CsPill(
+                    '+${item.points} poin',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -375,12 +383,16 @@ class _HeroFact extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: csLichen),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: csLichen,
+        // Flexible lets a long label wrap on a narrow screen or with large
+        // text instead of overflowing the Wrap that holds it.
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: csLichen,
+            ),
           ),
         ),
       ],
