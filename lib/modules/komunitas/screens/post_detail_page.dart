@@ -149,11 +149,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _toggleLike() async {
-    final token = AuthSession.token.value;
-    if (token == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    final token = requireSignIn(context, widget.onSignIn);
+    if (token == null) return;
     if (_liking) return;
     _liking = true;
     final error = await widget.api.toggleLike(

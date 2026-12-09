@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/auth_session.dart';
 import '../../shared/cs_theme.dart';
 import 'community_style.dart';
 
@@ -89,6 +90,14 @@ class CommunityGuestBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Mengembalikan token jika pengguna sudah masuk. Jika tamu, menampilkan
+/// ajakan masuk lalu mengembalikan null, jadi pemanggil cukup berhenti.
+String? requireSignIn(BuildContext context, VoidCallback? onSignIn) {
+  final token = AuthSession.token.value;
+  if (token == null) showSignInPrompt(context, onSignIn);
+  return token;
 }
 
 /// Pesan saat tamu mencoba aksi yang butuh akun.

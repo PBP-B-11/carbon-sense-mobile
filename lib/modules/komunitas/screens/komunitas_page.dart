@@ -185,11 +185,8 @@ class _KomunitasPageState extends State<KomunitasPage> {
   }
 
   Future<void> _toggleLike(CommunityPost post) async {
-    final token = AuthSession.token.value;
-    if (token == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    final token = requireSignIn(context, widget.onSignIn);
+    if (token == null) return;
     if (!_pendingLikes.add(post.id)) return;
     final error = await _api.toggleLike(
       post,
@@ -247,10 +244,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
 
   /// [article] diisi saat membagikan berita.
   Future<void> _openPostForm([NewsArticle? article]) async {
-    if (AuthSession.token.value == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    if (requireSignIn(context, widget.onSignIn) == null) return;
     final post = await Navigator.of(context).push<CommunityPost>(
       MaterialPageRoute(
         builder: (_) => PostFormPage(api: _api, article: article),
