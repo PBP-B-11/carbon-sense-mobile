@@ -48,6 +48,22 @@ class ChallengeItem {
 
   final int participants;
   final bool isJoined;
+
+  /// A copy with a different join state. Used for optimistic updates.
+  ChallengeItem copyWith({int? participants, bool? isJoined}) {
+    return ChallengeItem(
+      id: id,
+      title: title,
+      description: description,
+      durationDays: durationDays,
+      points: points,
+      estimatedSavingKg: estimatedSavingKg,
+      badge: badge,
+      icon: icon,
+      participants: participants ?? this.participants,
+      isJoined: isJoined ?? this.isJoined,
+    );
+  }
 }
 
 /// Totals shown at the top of the page.
@@ -97,6 +113,23 @@ class ActiveChallengeProgress {
   final int totalDays;
   final int percent;
   final bool checkedToday;
+
+  /// The state right after today's check-in, worked out locally so the screen
+  /// can react before the server answers. The server stays the source of truth
+  /// and replaces this on the next load.
+  ActiveChallengeProgress afterCheckIn() {
+    final done = totalDays > 0 ? (doneDays + 1).clamp(0, totalDays) : doneDays;
+    return ActiveChallengeProgress(
+      challengeId: challengeId,
+      title: title,
+      doneDays: done,
+      totalDays: totalDays,
+      percent: totalDays > 0
+          ? (done * 100 / totalDays).round().clamp(0, 100)
+          : percent,
+      checkedToday: true,
+    );
+  }
 }
 
 /// Everything about the signed-in user: totals plus the active challenge.
@@ -127,6 +160,18 @@ class UserChallengeProgress {
 
   /// Null when the user has no active challenge.
   final ActiveChallengeProgress? active;
+
+  /// A copy with another [active] challenge (null = none). Optimistic updates.
+  UserChallengeProgress withActive(
+    ActiveChallengeProgress? active, {
+    bool? streakAtRisk,
+  }) {
+    return UserChallengeProgress(
+      stats: stats,
+      streakAtRisk: streakAtRisk ?? this.streakAtRisk,
+      active: active,
+    );
+  }
 }
 
 /// A badge the user can earn.

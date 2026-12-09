@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
+import 'challenge_style.dart';
 
 /// Title block at the top of the challenges page, with the badges shortcut.
 class ChallengesHeader extends StatelessWidget {
   const ChallengesHeader({super.key, required this.onBadges});
 
   final VoidCallback onBadges;
+
+  /// Diameter of the round badges button; 48 is the minimum tap target.
+  static const _badgesButtonSize = 48.0;
 
   @override
   Widget build(BuildContext context) {
@@ -38,23 +42,43 @@ class ChallengesHeader extends StatelessWidget {
             message: 'Lencana',
             child: InkWell(
               onTap: onBadges,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: csSurface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: csInk, width: 2),
-                ),
-                child: const Icon(
-                  Icons.workspace_premium_outlined,
-                  color: csInk,
-                ),
+              borderRadius: challengePillRadius,
+              child: const ChallengeRingIcon(
+                icon: Icons.workspace_premium_outlined,
+                size: _badgesButtonSize,
               ),
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// A section title, optionally with a [trailing] widget on the right (for
+/// example "1 aktif"). The title wraps instead of overflowing.
+class ChallengeSectionHeading extends StatelessWidget {
+  const ChallengeSectionHeading(
+    this.title, {
+    super.key,
+    this.size = 20,
+    this.trailing,
+  });
+
+  final String title;
+  final double size;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(title, style: csHeading(size));
+    final end = trailing;
+    if (end == null) return text;
+    return Row(
+      children: [
+        Expanded(child: text),
+        const SizedBox(width: 12),
+        end,
       ],
     );
   }
@@ -146,20 +170,17 @@ class ChallengeGuestBanner extends StatelessWidget {
       borderWidth: 2,
       child: Column(
         children: [
-          Row(
+          const Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: csLichen,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: csInk, width: 1.5),
-                ),
-                child: const Icon(Icons.lock_outline, color: csInk, size: 20),
+              ChallengeRingIcon(
+                icon: Icons.lock_outline,
+                size: 42,
+                color: csLichen,
+                borderWidth: 1.5,
+                iconSize: 20,
               ),
-              const SizedBox(width: 12),
-              const Expanded(
+              SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -182,7 +203,11 @@ class ChallengeGuestBanner extends StatelessWidget {
           ),
           if (onSignIn != null) ...[
             const SizedBox(height: 14),
-            CsPrimaryButton(label: 'Masuk', height: 46, onPressed: onSignIn),
+            CsPrimaryButton(
+              label: 'Masuk',
+              height: challengeSignInButtonHeight,
+              onPressed: onSignIn,
+            ),
           ],
         ],
       ),

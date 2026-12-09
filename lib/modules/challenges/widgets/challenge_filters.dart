@@ -1,6 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
+import 'challenge_style.dart';
+
+/// Called with the text to search for. [force] is true when the user asked
+/// for it explicitly (pressed "search"), so it must run even if the text did
+/// not change.
+typedef ChallengeSearchCallback = void Function(String text, {bool force});
+
+/// How long the search box waits after the last key press before it searches.
+/// Without this every letter would send a request; the Profil module uses the
+/// same pause for its own search.
+const challengeSearchDelay = Duration(milliseconds: 350);
 
 /// Search box, sort menu and category chips above the challenge list.
 ///
@@ -25,8 +38,8 @@ class ChallengeFilterBar extends StatelessWidget {
   /// Selected sort value ('' = default order).
   final String sort;
 
-  /// Called when the user submits or clears the search text.
-  final VoidCallback onSearch;
+  /// Called when the user stops typing, submits, or clears the search text.
+  final ChallengeSearchCallback onSearch;
 
   final ValueChanged<String> onCategoryChanged;
   final ValueChanged<String> onSortChanged;
@@ -120,7 +133,7 @@ class ChallengeFilterBar extends StatelessWidget {
       backgroundColor: csSurface,
       showCheckmark: false,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: challengePillRadius,
         side: BorderSide(color: selected ? csInk : csBorderDefault, width: 1.5),
       ),
       onSelected: (_) => onCategoryChanged(value),
@@ -133,21 +146,46 @@ class _SearchField extends StatefulWidget {
   const _SearchField({required this.controller, required this.onSearch});
 
   final TextEditingController controller;
-  final VoidCallback onSearch;
+  final ChallengeSearchCallback onSearch;
 
   @override
   State<_SearchField> createState() => _SearchFieldState();
 }
 
 class _SearchFieldState extends State<_SearchField> {
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// Waits until the user pauses, so typing "sepeda" sends one request
+  /// instead of six. Each key press restarts the wait.
+  void _onTyping(String text) {
+    // Rebuild so the clear button shows and hides as the text changes.
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(
+      challengeSearchDelay,
+      () => widget.onSearch(widget.controller.text),
+    );
+  }
+
+  /// Search now. Cancels the pending wait so it cannot fire a second time.
+  void _searchNow(String text, {bool force = false}) {
+    _debounce?.cancel();
+    widget.onSearch(text, force: force);
+  }
+
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: widget.controller,
       textInputAction: TextInputAction.search,
-      onSubmitted: (_) => widget.onSearch(),
-      // Rebuild so the clear button shows and hides as the text changes.
-      onChanged: (_) => setState(() {}),
+      onSubmitted: (text) => _searchNow(text, force: true),
+      onChanged: _onTyping,
       decoration: InputDecoration(
         hintText: 'Cari tantangan...',
         prefixIcon: const Icon(Icons.search),
@@ -159,7 +197,7 @@ class _SearchFieldState extends State<_SearchField> {
                 onPressed: () {
                   widget.controller.clear();
                   setState(() {});
-                  widget.onSearch();
+                  _searchNow('');
                 },
               ),
         filled: true,
@@ -169,11 +207,11 @@ class _SearchFieldState extends State<_SearchField> {
           vertical: 10,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: challengePillRadius,
           borderSide: const BorderSide(color: csBorderDefault),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: challengePillRadius,
           borderSide: const BorderSide(color: csBorderSubtle),
         ),
       ),

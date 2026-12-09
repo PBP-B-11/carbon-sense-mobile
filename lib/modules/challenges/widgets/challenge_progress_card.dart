@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
+import 'challenge_motion.dart';
+import 'challenge_style.dart';
 
 /// Progress of the active challenge: "3 dari 7 hari", a bar and (for
 /// challenges of up to 7 days) one dot per day.
@@ -10,10 +12,12 @@ class ChallengeProgressCard extends StatelessWidget {
 
   final ActiveChallengeProgress active;
 
+  /// Seven dots fit on a phone screen; longer challenges only get the bar.
+  static const _maxDayDots = 7;
+
   @override
   Widget build(BuildContext context) {
-    // Seven dots fit on a phone screen; longer challenges only get the bar.
-    final showDays = active.totalDays > 0 && active.totalDays <= 7;
+    final showDays = active.totalDays > 0 && active.totalDays <= _maxDayDots;
     return CsCard(
       borderColor: csInk,
       borderWidth: 2,
@@ -29,14 +33,18 @@ class ChallengeProgressCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Text('${active.percent}%', style: csHeading(18, color: csBrand)),
+              CountUpText(
+                value: active.percent,
+                suffix: '%',
+                style: csHeading(18, color: csBrand),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          CsProgressBar(percent: active.percent),
+          AnimatedChallengeBar(percent: active.percent),
           if (showDays) ...[
             const SizedBox(height: 16),
-            // The dots shrink on a narrow screen so 7 of them always fit.
+            // The dots shrink on a narrow screen so all of them always fit.
             LayoutBuilder(
               builder: (context, constraints) {
                 final size = _dotSize(constraints.maxWidth);
@@ -68,17 +76,20 @@ class ChallengeProgressCard extends StatelessWidget {
       width: size,
       child: Column(
         children: [
-          if (isDone)
-            _dot(
-              size: size,
-              color: csAmber,
-              border: Border.all(color: csInk, width: 2),
-              child: Icon(Icons.check, size: size / 2, color: csInk),
-            )
-          else if (isToday)
-            CsDashedCircle(size: size, fill: csSurface, dashColor: csInk)
-          else
-            _dot(size: size, color: csSunken),
+          // A day that just became "done" pops in.
+          PopSwitcher(
+            stateKey: isDone ? 'done' : (isToday ? 'today' : 'todo'),
+            child: isDone
+                ? ChallengeRingIcon(
+                    icon: Icons.check,
+                    size: size,
+                    color: csAmber,
+                    iconSize: size / 2,
+                  )
+                : isToday
+                ? CsDashedCircle(size: size, fill: csSurface, dashColor: csInk)
+                : _emptyDot(size),
+          ),
           const SizedBox(height: 6),
           // Labelled H1, H2, ... because the server counts check-ins, not
           // calendar days, so weekday names would be wrong after a missed day.
@@ -108,21 +119,11 @@ class ChallengeProgressCard extends StatelessWidget {
     return fit.clamp(0.0, normal);
   }
 
-  Widget _dot({
-    required double size,
-    required Color color,
-    BoxBorder? border,
-    Widget? child,
-  }) {
+  Widget _emptyDot(double size) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: border,
-      ),
-      child: child,
+      decoration: const BoxDecoration(color: csSunken, shape: BoxShape.circle),
     );
   }
 }
