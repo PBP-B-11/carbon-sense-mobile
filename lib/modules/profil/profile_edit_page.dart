@@ -123,19 +123,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               systemNavigationBarColor: csCanvas,
               systemNavigationBarIconBrightness: Brightness.dark,
             ),
-            leading: Center(
-              child: BackButton(
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(44),
-                  padding: EdgeInsets.zero,
-                  foregroundColor: csInk,
-                  backgroundColor: csSurface,
-                  side: const BorderSide(color: csInk, width: 2),
-                  shape: const CircleBorder(),
-                  iconSize: 19,
-                ),
-              ),
-            ),
+            leading: const Center(child: CsBackButton()),
           ),
           bottomNavigationBar: _saveBar(),
           body: Align(

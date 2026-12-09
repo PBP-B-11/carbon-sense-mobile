@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../shared/cs_theme.dart';
 
-const profileInk = Color(0xFF14301F);
-const profilePaper = Color(0xFFFFFAF0);
-const profileMuted = Color(0xFF55604F);
-const profileLine = Color(0xFFDCCFB4);
-const profileGreen = Color(0xFF2C7A4B);
-const profileDanger = Color(0xFFA9231D);
+const profileInk = csInk;
+const profilePaper = csSurface;
+const profileMuted = csMuted;
+const profileLine = csBorderSubtle;
+const profileGreen = csPrimary;
+const profileDanger = csDanger;
 const profileWidth = 480.0;
 
 TextStyle profileHeading(double size, {Color color = profileInk}) => TextStyle(

@@ -304,7 +304,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         appBar: AppBar(
           backgroundColor: csCanvas,
           leadingWidth: 76,
-          leading: const Center(child: CommunityBackButton()),
+          leading: const Center(child: CsBackButton()),
           title: Text('Postingan', style: csHeading(20)),
         ),
         body: SafeArea(
@@ -442,8 +442,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       onPressed: canSend ? _send : null,
                       style: IconButton.styleFrom(
                         fixedSize: const Size(48, 48),
-                        backgroundColor: csBrand,
-                        foregroundColor: csSurface,
+                        backgroundColor: csPrimary,
+                        foregroundColor: csOnPrimary,
                       ),
                       icon: Icon(
                         _editing == null ? Icons.send_outlined : Icons.check,

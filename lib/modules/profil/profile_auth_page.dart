@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/cs_theme.dart';
 import 'profile_api.dart';
 import 'profile_auth_style.dart';
 import 'profile_dashboard.dart';
@@ -147,19 +148,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
                     leadingWidth: 58,
                     titleSpacing: 1,
                     centerTitle: false,
-                    leading: Center(
-                      child: BackButton(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(42),
-                          iconSize: 20,
-                          padding: EdgeInsets.zero,
-                          backgroundColor: authPaper,
-                          foregroundColor: profileInk,
-                          side: const BorderSide(color: profileInk, width: 2),
-                          shape: const CircleBorder(),
-                        ),
-                      ),
-                    ),
+                    leading: const Center(child: CsBackButton()),
                     title: Text(action, style: authHeading(18)),
                   )
                 : null,
@@ -224,7 +213,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
                     const Row(
                       children: [
                         Expanded(child: AuthBrand()),
-                        BackButton(color: profileInk),
+                        CsBackButton(),
                       ],
                     ),
                     const SizedBox(height: 24),
@@ -251,7 +240,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
                       child: TextButton(
                         onPressed: _submitting ? null : _showPasswordHelp,
                         style: TextButton.styleFrom(
-                          foregroundColor: authGreen,
+                          foregroundColor: csBrand,
                           padding: EdgeInsets.zero,
                           textStyle: authText.copyWith(
                             fontSize: 13,
@@ -375,7 +364,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
               TextSpan(
                 text: _registering ? 'Masuk' : 'Daftar sekarang',
                 style: TextStyle(
-                  color: _submitting ? null : authGreen,
+                  color: _submitting ? null : csBrand,
                   fontWeight: FontWeight.w700,
                 ),
               ),

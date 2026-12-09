@@ -20,22 +20,24 @@ class ChallengeBadgesPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: csCanvas,
       body: SafeArea(
-        child: Column(
-          children: [
-            _topBar(),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                children: [
-                  _summaryCard(),
-                  const SizedBox(height: 20),
-                  Text('Sudah didapat & terkunci', style: csHeading(18)),
-                  const SizedBox(height: 12),
-                  _badgeGrid(),
-                ],
+        child: CsPageWidth(
+          child: Column(
+            children: [
+              _topBar(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  children: [
+                    _summaryCard(),
+                    const SizedBox(height: 20),
+                    Text('Sudah didapat & terkunci', style: csHeading(18)),
+                    const SizedBox(height: 12),
+                    _badgeGrid(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

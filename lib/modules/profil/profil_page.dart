@@ -269,91 +269,102 @@ class _ProfilPageState extends State<ProfilPage> {
         systemNavigationBarColor: csCanvas,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: profileWidth),
-          child: Stack(
-            children: [
-              const Positioned(
-                right: -156,
-                top: -173,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color(0xFFD6EAEF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(dimension: 370),
-                ),
-              ),
-              SafeArea(
-                bottom: false,
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(
-                    fontFamily: 'Figtree',
-                    fontSize: 14,
-                    color: profileInk,
-                  ),
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _heading(),
-                        const SizedBox(height: 18),
-                        if (_busy)
-                          const LinearProgressIndicator(
-                            semanticsLabel: 'Memuat profil',
+      child: Stack(
+        children: [
+          const CsDecorCircle(color: csInfoSoft),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: profileWidth),
+              child: Stack(
+                children: [
+                  SafeArea(
+                    bottom: false,
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(
+                        fontFamily: 'Figtree',
+                        fontSize: 14,
+                        color: profileInk,
+                      ),
+                      child: RefreshIndicator(
+                        color: csBrand,
+                        onRefresh: () => _run(_loadProfile),
+                        // Tamu tidak punya data untuk dimuat ulang.
+                        notificationPredicate: (notification) =>
+                            _token != null &&
+                            defaultScrollNotificationPredicate(notification),
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _heading(),
+                              const SizedBox(height: 18),
+                              if (_busy)
+                                const LinearProgressIndicator(
+                                  semanticsLabel: 'Memuat profil',
+                                ),
+                              if (_profile == null && _token != null && !_busy)
+                                TextButton(
+                                  onPressed: () => _run(_loadProfile),
+                                  child: const Text('Muat ulang profil'),
+                                ),
+                              ProfileSummary(profile: _profile),
+                              const SizedBox(height: 18),
+                              ProfileWeather(
+                                city: _city,
+                                snapshot: _weather,
+                                status: weatherStatus,
+                                onRetry: !_busy && _weatherFailed
+                                    ? () => _run(_loadWeather)
+                                    : null,
+                              ),
+                              if (_token != null) ...[
+                                const SizedBox(height: 20),
+                                _menu('Pengaturan', [
+                                  (
+                                    Icons.person_outline,
+                                    'Ubah profil',
+                                    canEdit ? _editProfile : null,
+                                  ),
+                                  (
+                                    Icons.location_on_outlined,
+                                    'Kota domisili',
+                                    canEdit ? _pickCity : null,
+                                  ),
+                                  (
+                                    Icons.notifications_none,
+                                    'Notifikasi',
+                                    null,
+                                  ),
+                                ]),
+                                const SizedBox(height: 20),
+                                _menu('Akun', [
+                                  (
+                                    Icons.logout,
+                                    'Keluar',
+                                    !_busy ? _logout : null,
+                                  ),
+                                  (
+                                    Icons.delete_outline,
+                                    'Hapus akun',
+                                    canEdit ? _delete : null,
+                                  ),
+                                ]),
+                              ],
+                            ],
                           ),
-                        if (_profile == null && _token != null && !_busy)
-                          TextButton(
-                            onPressed: () => _run(_loadProfile),
-                            child: const Text('Muat ulang profil'),
-                          ),
-                        ProfileSummary(profile: _profile),
-                        const SizedBox(height: 18),
-                        ProfileWeather(
-                          city: _city,
-                          snapshot: _weather,
-                          status: weatherStatus,
-                          onRetry: !_busy && _weatherFailed
-                              ? () => _run(_loadWeather)
-                              : null,
                         ),
-                        if (_token != null) ...[
-                          const SizedBox(height: 20),
-                          _menu('Pengaturan', [
-                            (
-                              Icons.person_outline,
-                              'Ubah profil',
-                              canEdit ? _editProfile : null,
-                            ),
-                            (
-                              Icons.location_on_outlined,
-                              'Kota domisili',
-                              canEdit ? _pickCity : null,
-                            ),
-                            (Icons.notifications_none, 'Notifikasi', null),
-                          ]),
-                          const SizedBox(height: 20),
-                          _menu('Akun', [
-                            (Icons.logout, 'Keluar', !_busy ? _logout : null),
-                            (
-                              Icons.delete_outline,
-                              'Hapus akun',
-                              canEdit ? _delete : null,
-                            ),
-                          ]),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -364,20 +375,9 @@ class _ProfilPageState extends State<ProfilPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Modul 2, Profil dan Udara',
-              style: TextStyle(
-                fontFamily: 'Fraunces',
-                fontSize: 14,
-                fontStyle: FontStyle.italic,
-                color: csBrand,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Semantics(
-              header: true,
-              child: Text('Profil', style: csHeading(34)),
-            ),
+            Text('Modul 2, Profil dan Udara', style: csEyebrow()),
+            const SizedBox(height: 4),
+            Semantics(header: true, child: Text('Profil', style: csDisplay())),
           ],
         ),
       ),

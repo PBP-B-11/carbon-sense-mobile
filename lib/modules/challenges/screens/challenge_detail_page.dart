@@ -140,27 +140,29 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       backgroundColor: csCanvas,
       bottomNavigationBar: _isLoggedIn ? _actionBar() : null,
       body: SafeArea(
-        child: Column(
-          children: [
-            _topBar(),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                children: [
-                  _ChallengeHero(item: item),
-                  const SizedBox(height: 18),
-                  if (item.badge != null) ...[
-                    _BadgeRewardCard(badgeName: item.badge!),
+        child: CsPageWidth(
+          child: Column(
+            children: [
+              _topBar(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  children: [
+                    _ChallengeHero(item: item),
                     const SizedBox(height: 18),
+                    if (item.badge != null) ...[
+                      _BadgeRewardCard(badgeName: item.badge!),
+                      const SizedBox(height: 18),
+                    ],
+                    if (_isThisActive)
+                      ChallengeProgressCard(active: _active!)
+                    else if (!_isLoggedIn)
+                      _guestCard(),
                   ],
-                  if (_isThisActive)
-                    ChallengeProgressCard(active: _active!)
-                  else if (!_isLoggedIn)
-                    _guestCard(),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

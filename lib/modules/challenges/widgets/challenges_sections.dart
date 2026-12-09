@@ -17,23 +17,15 @@ class ChallengesHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Modul 3, Eco-Challenges',
-                style: TextStyle(
-                  fontFamily: 'Fraunces',
-                  fontSize: 15,
-                  fontStyle: FontStyle.italic,
-                  color: csBrand,
-                ),
-              ),
-              const SizedBox(height: 6),
+              Text('Modul 3, Eco-Challenges', style: csEyebrow()),
+              const SizedBox(height: 4),
               Semantics(
                 header: true,
                 // Shrinks the title instead of wrapping it on small screens.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text('Tantangan hijau', style: csHeading(36)),
+                  child: Text('Tantangan hijau', style: csDisplay()),
                 ),
               ),
             ],

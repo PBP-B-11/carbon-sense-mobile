@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../shared/cs_theme.dart';
 import 'tracker_models.dart';
 
 // Warna mengikuti design system Carbon Sense (sama dengan modul Profil).
-const trackerInk = Color(0xFF14301F);
-const trackerPaper = Color(0xFFFFFAF0);
-const trackerCream = Color(0xFFF1E9D8);
-const trackerMuted = Color(0xFF55604F);
-const trackerLine = Color(0xFFDCCFB4);
-const trackerGreen = Color(0xFF2C7A4B);
-const trackerLime = Color(0xFFD3E86A);
+const trackerInk = csInk;
+const trackerPaper = csSurface;
+const trackerCream = csCanvas;
+const trackerMuted = csMuted;
+const trackerLine = csBorderSubtle;
+const trackerGreen = csPrimary;
+const trackerLime = csLichen;
 const trackerWidth = 480.0;
 
 TextStyle trackerHeading(double size, {Color color = trackerInk}) => TextStyle(

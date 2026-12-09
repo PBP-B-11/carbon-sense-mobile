@@ -354,7 +354,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
     return CommunityTheme(
       child: Stack(
         children: [
-          _backgroundCircle(),
+          const CsDecorCircle(color: csMoss),
           SafeArea(
             bottom: false,
             // Selebar halaman Profil agar tetap rapi di layar lebar.
@@ -375,29 +375,12 @@ class _KomunitasPageState extends State<KomunitasPage> {
     );
   }
 
-  /// Lingkaran hijau lembut di pojok kanan atas, sesuai desain Figma.
-  Widget _backgroundCircle() => const Positioned(
-    top: -130,
-    right: -110,
-    child: IgnorePointer(
-      child: SizedBox.square(
-        dimension: 320,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: csSuccessSoft,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
-    ),
-  );
-
   Widget _writeButton() => FloatingActionButton.extended(
     // Tab lain bisa punya FAB sendiri di IndexedStack yang sama.
     heroTag: 'community-write',
     onPressed: () => _openPostForm(),
-    backgroundColor: csBrand,
-    foregroundColor: csSurface,
+    backgroundColor: csPrimary,
+    foregroundColor: csOnPrimary,
     shape: const StadiumBorder(side: BorderSide(color: csInk, width: 2)),
     icon: const Icon(Icons.edit_outlined),
     label: const Text('Tulis'),
