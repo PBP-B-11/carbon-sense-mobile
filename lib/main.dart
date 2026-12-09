@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'modules/challenges/screens/challenges_page.dart';
-import 'modules/komunitas/komunitas_page.dart';
+import 'modules/komunitas/screens/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
 import 'modules/profil/profile_dashboard.dart';
 import 'modules/shared/auth_session.dart';

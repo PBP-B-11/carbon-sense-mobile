@@ -1,12 +1,17 @@
+import '../widgets/community_header.dart';
+import '../widgets/community_message.dart';
+import '../widgets/community_style.dart';
+import '../widgets/owner_actions.dart';
+import '../widgets/post_card.dart';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../shared/auth_session.dart';
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
-import 'news_widgets.dart';
+import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
+import '../widgets/news_widgets.dart';
 import 'post_detail_page.dart';
 import 'post_form_page.dart';
 

@@ -1,10 +1,15 @@
+import '../widgets/comment_tile.dart';
+import '../widgets/community_message.dart';
+import '../widgets/community_style.dart';
+import '../widgets/owner_actions.dart';
+import '../widgets/post_card.dart';
+
 import 'package:flutter/material.dart';
 
-import '../shared/auth_session.dart';
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
+import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
 
 /// Detail postingan beserta komentarnya.
 class PostDetailPage extends StatefulWidget {

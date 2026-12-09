@@ -1,11 +1,14 @@
+import '../widgets/community_style.dart';
+import '../widgets/news_preview.dart';
+import '../widgets/owner_actions.dart';
+
 import 'package:flutter/material.dart';
 
-import '../shared/auth_session.dart';
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
-import 'news_widgets.dart';
+import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
+import '../widgets/news_widgets.dart';
 
 /// Layar tulis atau edit postingan. Mengembalikan [CommunityPost] dari server
 /// jika berhasil disimpan.
