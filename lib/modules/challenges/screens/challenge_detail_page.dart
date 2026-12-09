@@ -7,6 +7,7 @@ import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
+import '../services/expired_session.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_dialogs.dart';
 import '../widgets/challenge_progress_card.dart';
@@ -99,7 +100,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       await _refreshProgress(token);
     } on ApiException catch (error) {
       // 401 = the saved token expired, so sign the user out.
-      if (error.statusCode == 401) await AuthSession.set(null);
+      if (error.statusCode == 401) await expireSession();
       if (mounted) {
         showCsSnackBar(context, title: error.message, isError: true);
       }

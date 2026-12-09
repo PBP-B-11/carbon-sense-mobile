@@ -11,6 +11,7 @@ import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_style.d
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/shared/cs_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -932,6 +933,79 @@ void main() {
     expect(find.text('Sudah check-in hari ini'), findsOneWidget);
   });
 
+  for (final failing in ['badges', 'list']) {
+    testWidgets('Sign-out never keeps the previous user\'s data ($failing '
+        'request fails)', (tester) async {
+      var guestFails = false;
+      final client = MockClient((request) async {
+        final isGuest = !request.headers.containsKey('Authorization');
+        if (isGuest && guestFails) {
+          final path = request.url.path;
+          if ((failing == 'badges' && path.endsWith('/badges/')) ||
+              (failing == 'list' && path == '/api/v1/challenges/')) {
+            return jsonResponse({'error': 'boom'}, 500);
+          }
+        }
+        return switch (request.url.path) {
+          '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+          '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+          '/api/v1/challenges/progress/' => jsonResponse(progressJson()),
+          _ => jsonResponse({'error': 'not found'}, 404),
+        };
+      });
+      await pumpChallenges(tester, client);
+      // The signed-in user sees their badges and points.
+      expect(find.text('Komuter Hijau'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+
+      guestFails = true;
+      AuthSession.token.value = null; // sign out
+      await tester.pumpAndSettle();
+
+      // A guest on a shared device must not see the previous user's badges.
+      expect(find.text('Komuter Hijau'), findsNothing);
+      expect(find.text('120'), findsNothing);
+      expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+    });
+  }
+
+  testWidgets('A silent reload keeps the same user\'s data when it fails', (
+    tester,
+  ) async {
+    var down = false;
+    final client = MockClient((request) async {
+      if (down && request.url.path.endsWith('/badges/')) {
+        return jsonResponse({'error': 'boom'}, 500);
+      }
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        '/api/v1/challenges/progress/' => jsonResponse(progressJson()),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    await pumpChallenges(tester, client);
+    expect(find.text('Komuter Hijau'), findsOneWidget);
+
+    down = true;
+    await tester.fling(
+      find.byType(Scrollable).first,
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    // Same account: the notice appears and the badges already loaded stay
+    // (they moved further down, so scroll to them).
+    expect(find.textContaining('Sebagian data gagal'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Komuter Hijau'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Komuter Hijau'), findsOneWidget);
+  });
+
   // ---- Layout: narrow screens and large text must not overflow.
 
   /// The test font draws every letter as a wide square, which exaggerates
@@ -1038,6 +1112,72 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final scale in [1.3, 1.5, 2.0]) {
+    testWidgets('Badge requirement text is not cut off at text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, scale: scale);
+      const requirement =
+          'Check-in 7 hari berturut-turut tanpa terlewat satu hari pun';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChallengeBadgesPage(
+            badges: [
+              for (var i = 0; i < 6; i++)
+                ChallengeBadge.fromJson({
+                  'name': 'Hijau 7 hari',
+                  'requirement': requirement,
+                  'icon': 'flame',
+                  'earned_at': i < 2 ? '2026-11-29' : null,
+                }),
+            ],
+            points: 0,
+          ),
+        ),
+      );
+
+      // The grid cell gives the text a fixed height; the text must fit it.
+      final text = tester.renderObject<RenderParagraph>(
+        find.text(requirement).first,
+      );
+      final needed = text.getMaxIntrinsicHeight(text.size.width);
+      expect(text.size.height, greaterThanOrEqualTo(needed - 0.5));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('A failing secure storage still signs out on a revoked token', (
+    tester,
+  ) async {
+    // Clearing the saved token can throw (e.g. a broken Android keystore).
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storage, (call) async {
+          if (call.method == 'delete') {
+            throw PlatformException(code: 'keystore', message: 'broken');
+          }
+          return null;
+        });
+    final client = MockClient((request) async {
+      if (request.headers.containsKey('Authorization')) {
+        return jsonResponse({'detail': 'Invalid token.'}, 401);
+      }
+      return switch (request.url.path) {
+        '/api/v1/challenges/' => jsonResponse(sampleChallenges),
+        '/api/v1/challenges/badges/' => jsonResponse(sampleBadges),
+        _ => jsonResponse({'error': 'not found'}, 404),
+      };
+    });
+    AuthSession.token.value = 'revoked-token';
+    await pumpGuest(tester, client);
+
+    expect(tester.takeException(), isNull);
+    expect(AuthSession.token.value, isNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Masuk untuk mulai tantangan'), findsOneWidget);
+    expect(find.text('Pekan Tanpa Kendaraan Pribadi'), findsOneWidget);
+  });
 
   testWidgets('Detail page switches to the guest view after sign-out', (
     tester,
