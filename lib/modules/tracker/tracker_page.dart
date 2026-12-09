@@ -392,7 +392,10 @@ class _ErrorCard extends StatelessWidget {
           onPressed: onRetry,
           style: TextButton.styleFrom(
             foregroundColor: trackerGreen,
-            textStyle: const TextStyle(fontFamily: 'Figtree'),
+            textStyle: const TextStyle(
+              fontFamily: 'Figtree',
+              fontWeight: FontWeight.w700,
+            ),
           ),
           child: const Text('Coba lagi'),
         ),

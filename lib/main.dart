@@ -29,6 +29,12 @@ class MyApp extends StatelessWidget {
       title: 'Carbon Sense',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        // Font bawaan semua modul, termasuk tombol dan snackbar.
+        fontFamily: 'Figtree',
+        // Label tombol tebal.
+        textTheme: const TextTheme(
+          labelLarge: TextStyle(fontWeight: FontWeight.w700),
+        ),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2C7A4B),
           surface: surface,

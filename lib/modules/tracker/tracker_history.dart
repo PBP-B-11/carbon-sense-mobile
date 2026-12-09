@@ -317,7 +317,10 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
                 onPressed: _loadMore,
                 style: TextButton.styleFrom(
                   foregroundColor: trackerGreen,
-                  textStyle: const TextStyle(fontFamily: 'Figtree'),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Figtree',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 child: const Text('Coba lagi'),
               ),
@@ -349,7 +352,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
               side: const BorderSide(color: trackerInk, width: 1.5),
               textStyle: const TextStyle(
                 fontFamily: 'Figtree',
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             child: const Text('Muat lebih banyak'),
