@@ -40,6 +40,9 @@ class ActiveChallengeCard extends StatelessWidget {
     return CsCard(
       onTap: onTap,
       radius: csHeroRadius,
+      // Sisi lebih lebar dari biasanya supaya isi tidak mentok di sudut kanan
+      // yang sangat melengkung.
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       borderColor: csInk,
       borderWidth: 2,
       child: Column(

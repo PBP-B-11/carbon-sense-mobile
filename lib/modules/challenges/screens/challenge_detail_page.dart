@@ -84,6 +84,7 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
       showChallengeSnackBar(
         context,
         'Silakan masuk di tab Profil terlebih dahulu.',
+        isError: true,
       );
       return;
     }
@@ -98,7 +99,9 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
     } on ApiException catch (error) {
       // 401 = the saved token expired, so sign the user out.
       if (error.statusCode == 401) await AuthSession.set(null);
-      if (mounted) showChallengeSnackBar(context, error.message);
+      if (mounted) {
+        showChallengeSnackBar(context, error.message, isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

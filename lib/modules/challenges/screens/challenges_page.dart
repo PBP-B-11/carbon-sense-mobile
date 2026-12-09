@@ -166,7 +166,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       await _reload(silent: true);
     } on ApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
-      _notify(error.message);
+      _notify(error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -181,8 +181,8 @@ class _ChallengesPageState extends State<ChallengesPage> {
     _notify(result.fullMessage);
   });
 
-  void _notify(String message) {
-    if (mounted) showChallengeSnackBar(context, message);
+  void _notify(String message, {bool isError = false}) {
+    if (mounted) showChallengeSnackBar(context, message, isError: isError);
   }
 
   // ------------------------------------------------------------- navigation
