@@ -7,6 +7,10 @@ Proyek Akhir Semester Pemrograman Berbasis Platform (CSGE602022), Fakultas Ilmu 
 > **Situs web (PWS):** http://faishal-falih-carbon-sense.pws.cs.ui.ac.id/
 > **Repositori situs web dan web service:** https://github.com/PBP-B-11/carbon-sense
 
+- [Unduh APK Android di Bitrise](https://app.bitrise.io/app/2b2d4020-4c6c-4a3f-989b-a2a53b3357b3/installable-artifacts/7a55a20a4943d081/public-install-page/ae40279d20b4af6603131f5a8aac8558)
+- [Lihat desain Carbon Sense di Figma](https://www.figma.com/design/YGZ8m922M5M7lBTRx4B9pE/Design-System-Carbon-Sense?node-id=10-5&t=ZuYqxJlsjmy6FmA4-1)
+- [Tonton video Carbon Sense di YouTube](https://youtu.be/9Zj9aLRE61k)
+
 ---
 
 ## Anggota Kelompok
