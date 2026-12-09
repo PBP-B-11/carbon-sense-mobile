@@ -83,6 +83,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   Future<void> _reload({bool silent = false}) async {
     if (!mounted) return;
     final loadId = ++_latestLoadId;
+    final sentToken = _token; // the token this load authenticates with
     setState(() {
       if (!silent) _loading = true;
       _error = null;
@@ -113,6 +114,16 @@ class _ChallengesPageState extends State<ChallengesPage> {
       });
     } on ApiException catch (error) {
       if (!mounted || loadId != _latestLoadId) return;
+      if (error.statusCode == 401 &&
+          sentToken != null &&
+          sentToken.isNotEmpty &&
+          sentToken == _token) {
+        // The saved token was revoked. These endpoints are public, but the
+        // server rejects a bad token even so: sign out, which triggers a
+        // fresh load as a guest instead of leaving a dead-end error.
+        await AuthSession.set(null);
+        return;
+      }
       setState(() {
         // After an action the old list is still fine to show.
         if (silent && _challenges.isNotEmpty) {
@@ -128,7 +139,9 @@ class _ChallengesPageState extends State<ChallengesPage> {
   Future<_Loaded<List<ChallengeBadge>>> _loadBadges() async {
     try {
       return _Loaded(await _api.getBadges(token: _token));
-    } on ApiException {
+    } on ApiException catch (error) {
+      // An expired token is handled by _reload (sign out), not hidden here.
+      if (error.statusCode == 401 && _isLoggedIn) rethrow;
       return const _Loaded.failed();
     }
   }

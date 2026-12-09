@@ -168,11 +168,20 @@ class CheckInResult {
   });
 
   factory CheckInResult.fromJson(Map<String, dynamic> json) {
-    final data = (json['data'] as Map<String, dynamic>?) ?? const {};
+    // The check-in already succeeded on the server, so an unexpected shape
+    // must never throw here: fall back to defaults instead.
+    final rawData = json['data'];
+    final data = rawData is Map<String, dynamic> ? rawData : const {};
+    final message = json['message'];
+    final badgeEarned = data['badge_earned'];
     final streakBadges = data['streak_badges'];
     return CheckInResult(
-      message: json['message'] as String? ?? 'Check-in berhasil.',
-      badgeEarned: data['badge_earned'] as String?,
+      message: message is String && message.isNotEmpty
+          ? message
+          : 'Check-in berhasil.',
+      badgeEarned: badgeEarned is String && badgeEarned.isNotEmpty
+          ? badgeEarned
+          : null,
       streakBadges: streakBadges is List
           ? streakBadges.whereType<String>().toList()
           : const [],

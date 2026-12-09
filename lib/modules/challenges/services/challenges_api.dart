@@ -90,7 +90,7 @@ class ChallengesApi {
   /// Joins a challenge. Returns the message to show the user.
   Future<String> joinChallenge(String id, String token) async {
     final body = await _post('challenges/$id/join/', token);
-    return body['message'] as String? ?? 'Berhasil mengikuti tantangan.';
+    return _messageOr(body, 'Berhasil mengikuti tantangan.');
   }
 
   /// Records today's check-in.
@@ -102,7 +102,14 @@ class ChallengesApi {
   /// Leaves a challenge. Returns the message to show the user.
   Future<String> leaveChallenge(String id, String token) async {
     final body = await _post('challenges/$id/leave/', token);
-    return body['message'] as String? ?? 'Berhasil berhenti dari tantangan.';
+    return _messageOr(body, 'Berhasil berhenti dari tantangan.');
+  }
+
+  /// The server's "message" text, or [fallback] when it is missing or not
+  /// text. The action already succeeded, so this must never throw.
+  String _messageOr(Map<String, dynamic> body, String fallback) {
+    final message = body['message'];
+    return message is String && message.isNotEmpty ? message : fallback;
   }
 
   Future<Map<String, dynamic>> _post(String path, String token) async {
@@ -128,12 +135,15 @@ class ChallengesApi {
   Future<http.Response> _send(Future<http.Response> request) async {
     try {
       return await request.timeout(const Duration(seconds: 20));
-    } on http.ClientException {
+    } on TimeoutException {
+      throw const ApiException('Server terlalu lama merespons. Coba lagi.');
+    } on Exception {
+      // ClientException, but also errors the HTTP client does not wrap on
+      // mobile (e.g. a TLS HandshakeException behind a captive portal). No
+      // dart:io import here, so the code still builds for web.
       throw const ApiException(
         'Koneksi gagal. Periksa internet dan coba lagi.',
       );
-    } on TimeoutException {
-      throw const ApiException('Server terlalu lama merespons. Coba lagi.');
     }
   }
 
