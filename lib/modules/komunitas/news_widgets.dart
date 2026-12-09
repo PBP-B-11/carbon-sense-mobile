@@ -37,78 +37,98 @@ class NewsCarousel extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
-            children: [for (final article in articles) _card(article)],
+            children: [for (final article in articles) _card(context, article)],
           ),
         ),
       ),
     );
   }
 
-  Widget _card(NewsArticle article) => Container(
+  Widget _card(BuildContext context, NewsArticle article) => SizedBox(
     width: 250,
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-    decoration: BoxDecoration(
+    // Material sendiri, agar efek hover digambar di kartu, bukan di belakangnya.
+    child: Material(
       color: csSurface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: csBorderSubtle),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.newspaper_outlined,
-                  size: 16,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: csBorderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Semantics(
+            link: true,
+            child: InkWell(
+              onTap: () => openNews(context, article.url),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.newspaper_outlined,
+                          size: 16,
+                          color: newsStrong,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _meta(article),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: communityText(
+                              12,
+                              weight: FontWeight.w700,
+                              color: newsStrong,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.open_in_new,
+                          size: 14,
+                          color: newsStrong,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      article.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: csHeading(16),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: TextButton.icon(
+              onPressed: () => onShare(article),
+              style: TextButton.styleFrom(
+                foregroundColor: newsStrong,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+              ),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward, size: 16),
+              label: Text(
+                'Bagikan ke feed',
+                style: communityText(
+                  13,
+                  weight: FontWeight.w700,
                   color: newsStrong,
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    _meta(article),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: communityText(
-                      12,
-                      weight: FontWeight.w700,
-                      color: newsStrong,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              article.title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: csHeading(16),
-            ),
-          ],
-        ),
-        TextButton.icon(
-          onPressed: () => onShare(article),
-          style: TextButton.styleFrom(
-            foregroundColor: newsStrong,
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(44, 44),
-          ),
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.arrow_forward, size: 16),
-          label: Text(
-            'Bagikan ke feed',
-            style: communityText(
-              13,
-              weight: FontWeight.w700,
-              color: newsStrong,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

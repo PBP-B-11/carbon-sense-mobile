@@ -171,7 +171,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (token == null) return;
     final editing = _editing;
     final content = _input.text.trim();
-    // Tanpa perubahan tidak perlu dikirim, agar tidak ditandai diedit.
+    // Tanpa perubahan tidak perlu dikirim ke server.
     if (editing != null && content == editing.content.trim()) {
       _stopEditing();
       return;
