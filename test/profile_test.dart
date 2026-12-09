@@ -152,12 +152,7 @@ void main() {
     expect(find.text('31°C'), findsOneWidget);
     expect(find.text('128'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
-    expect(
-      tester
-          .widget<ListTile>(find.widgetWithText(ListTile, 'Notifikasi'))
-          .enabled,
-      isFalse,
-    );
+    expect(find.widgetWithText(ListTile, 'Notifikasi'), findsNothing);
 
     Future<void> show(Finder finder) async {
       await tester.scrollUntilVisible(
