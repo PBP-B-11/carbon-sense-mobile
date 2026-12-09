@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api_client.dart' show ApiException;
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
@@ -81,10 +82,10 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   Future<void> _runAction(Future<String> Function(String token) action) async {
     final token = _token;
     if (token == null || token.isEmpty) {
-      showChallengeSnackBar(
+      showCsSnackBar(
         context,
-        'Silakan masuk di tab Profil terlebih dahulu.',
-        isError: true,
+        title: 'Silakan masuk di tab Profil terlebih dahulu.',
+        isInfo: true,
       );
       return;
     }
@@ -94,13 +95,13 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
     try {
       final message = await action(token);
       if (!mounted) return;
-      showChallengeSnackBar(context, message);
+      showCsSnackBar(context, title: message);
       await _refreshProgress(token);
     } on ApiException catch (error) {
       // 401 = the saved token expired, so sign the user out.
       if (error.statusCode == 401) await AuthSession.set(null);
       if (mounted) {
-        showChallengeSnackBar(context, error.message, isError: true);
+        showCsSnackBar(context, title: error.message, isError: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -146,7 +147,9 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
             'Ikut tantangan "${item.title}" (+${item.points} poin) di Carbon Sense!',
       ),
     );
-    if (mounted) showChallengeSnackBar(context, 'Ajakan disalin ke clipboard.');
+    if (mounted) {
+      showCsSnackBar(context, title: 'Ajakan disalin ke clipboard.');
+    }
   }
 
   void _signIn() {

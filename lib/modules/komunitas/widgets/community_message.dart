@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import 'community_style.dart';
 
@@ -102,18 +103,11 @@ String? requireSignIn(BuildContext context, VoidCallback? onSignIn) {
 
 /// Pesan saat tamu mencoba aksi yang butuh akun.
 void showSignInPrompt(BuildContext context, VoidCallback? onSignIn) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: communitySnackText(
-          'Silakan masuk di tab Profil terlebih dahulu.',
-        ),
-        // Tanpa ini, snackbar bertombol tidak hilang sendiri.
-        persist: false,
-        action: onSignIn == null
-            ? null
-            : SnackBarAction(label: 'Masuk', onPressed: onSignIn),
-      ),
-    );
+  showCsSnackBar(
+    context,
+    title: 'Silakan masuk di tab Profil terlebih dahulu.',
+    isInfo: true,
+    actionLabel: 'Masuk',
+    onAction: onSignIn,
+  );
 }

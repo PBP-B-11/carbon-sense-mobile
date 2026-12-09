@@ -3,12 +3,12 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/api_client.dart' show ApiException;
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_badge_widgets.dart';
-import '../widgets/challenge_dialogs.dart';
 import '../widgets/challenge_filters.dart';
 import '../widgets/challenge_summary.dart';
 import '../widgets/challenge_tile.dart';
@@ -182,7 +182,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   });
 
   void _notify(String message, {bool isError = false}) {
-    if (mounted) showChallengeSnackBar(context, message, isError: isError);
+    if (mounted) showCsSnackBar(context, title: message, isError: isError);
   }
 
   // ------------------------------------------------------------- navigation

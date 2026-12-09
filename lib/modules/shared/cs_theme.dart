@@ -5,6 +5,7 @@ const csSurface = Color(0xFFFFFAF0);
 const csSunken = Color(0xFFE6DCC6);
 const csInk = Color(0xFF14301F);
 const csLeaf = Color(0xFF183D28);
+const csForest = Color(0xFF1A3F2A);
 const csLichen = Color(0xFFD3E86A);
 const csAmber = Color(0xFFF0AE33);
 

@@ -521,6 +521,13 @@ void main() {
       expect(find.text('Tulis postingan'), findsNothing);
       expect(find.text('Postingan terkirim.'), findsOneWidget);
       expect(find.text('Postingan 2'), findsOneWidget);
+      // Snackbar tidak boleh menutupi tombol "Tulis".
+      expect(
+        tester.getRect(find.text('Postingan terkirim.')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.byType(FloatingActionButton)).top,
+        ),
+      );
     });
 
     testWidgets('closing a draft asks before discarding it', (tester) async {
@@ -900,6 +907,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.widgetWithText(CommentTile, 'Komentar 9'), findsOneWidget);
         expect(find.text('Komentar (2)'), findsOneWidget);
+        expect(find.text('Komentar terkirim.'), findsOneWidget);
+        // Snackbar tidak boleh menutupi kolom ketik.
+        expect(
+          tester.getRect(find.text('Komentar terkirim.')).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(find.byTooltip('Kirim komentar')).top,
+          ),
+        );
 
         await tester.tap(find.byTooltip('Kembali'));
         await tester.pumpAndSettle();
@@ -949,6 +964,7 @@ void main() {
         );
         expect(find.text('Mengedit komentar'), findsNothing);
         expect(find.widgetWithText(TextField, 'Draf baru'), findsOneWidget);
+        expect(find.text('Komentar diperbarui.'), findsOneWidget);
       });
 
       testWidgets('deletes own comment after confirmation', (tester) async {

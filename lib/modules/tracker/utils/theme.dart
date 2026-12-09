@@ -33,7 +33,7 @@ const trackerGreen = csPrimary;
 const trackerBrand = csBrand;
 
 /// Hijau tua untuk kartu "Sumber terbesar" dan snackbar.
-const trackerForest = Color(0xFF1A3F2A);
+const trackerForest = csForest;
 
 /// Warna sorotan, misalnya chip terpilih.
 const trackerLime = csLichen;
