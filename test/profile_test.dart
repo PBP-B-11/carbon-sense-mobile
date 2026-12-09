@@ -152,12 +152,7 @@ void main() {
     expect(find.text('31°C'), findsOneWidget);
     expect(find.text('128'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
-    expect(
-      tester
-          .widget<ListTile>(find.widgetWithText(ListTile, 'Notifikasi'))
-          .enabled,
-      isFalse,
-    );
+    expect(find.widgetWithText(ListTile, 'Notifikasi'), findsNothing);
 
     Future<void> show(Finder finder) async {
       await tester.scrollUntilVisible(
@@ -211,6 +206,10 @@ void main() {
     expect(find.text('Perubahan disimpan.'), findsOneWidget);
     expect(find.text('Naik kereta setiap hari.'), findsOneWidget);
     expect(find.text('Cuaca dan udara di Jakarta'), findsOneWidget);
+
+    // Snackbar melayang menutupi dasar layar sampai hilang sendiri.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
 
     final delete = find.widgetWithText(ListTile, 'Hapus akun');
     await show(delete);

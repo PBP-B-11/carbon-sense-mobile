@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../shared/cs_theme.dart';
 import 'profile_api.dart';
@@ -242,6 +244,13 @@ class ProfileCityPicker extends StatefulWidget {
 }
 
 class _ProfileCityPickerState extends State<ProfileCityPicker> {
+  static const _locationChannel = MethodChannel(
+    'carbon_sense/profile_location',
+  );
+  static final _cityAffixes = RegExp(
+    r'^(?:kota administrasi|kota|kabupaten)\s+|\s+(?:city|regency)$',
+    caseSensitive: false,
+  );
   static const _suggestions = [
     'Depok',
     'Jakarta',
@@ -253,6 +262,7 @@ class _ProfileCityPickerState extends State<ProfileCityPicker> {
   Future<List<ProfileCity>>? _results;
   Timer? _debounce;
   String? _loadingCity;
+  bool _locating = false;
   String? _error;
 
   @override
@@ -269,6 +279,60 @@ class _ProfileCityPickerState extends State<ProfileCityPicker> {
       _results = results;
       _error = null;
     });
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_locating || _loadingCity != null) return;
+    _debounce?.cancel();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+
+    const fallback =
+        'Kota dari lokasi saat ini tidak ditemukan. Cari kota secara manual.';
+    try {
+      final names = await _locationChannel.invokeListMethod<String>('findCity');
+      final queries = {
+        for (final name in names ?? <String>[])
+          name.trim().replaceAll(_cityAffixes, ''),
+      };
+      for (final query in queries) {
+        if (!mounted || _query.text.trim().isNotEmpty) return;
+        if (query.length < 2) continue;
+        final cities = await widget.search(query);
+        if (!mounted || _query.text.trim().isNotEmpty) return;
+        final matches = cities.where((city) {
+          final name = city.label
+              .split(',')
+              .first
+              .trim()
+              .replaceAll(_cityAffixes, '');
+          return name.toLowerCase() == query.toLowerCase();
+        }).toList();
+        if (matches.isEmpty) continue;
+        setState(() {
+          _query.text = query;
+          _results = Future.value(matches);
+        });
+        return;
+      }
+      if (mounted && _query.text.trim().isEmpty) {
+        setState(() => _error = fallback);
+      }
+    } catch (error) {
+      if (mounted && _query.text.trim().isEmpty) {
+        setState(() {
+          _error =
+              error is PlatformException && error.code == 'permission_denied'
+              ? 'Izin lokasi belum diberikan. Cari kota secara manual.'
+              : fallback;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   Future<void> _chooseSuggestion(String name) async {
@@ -355,6 +419,8 @@ class _ProfileCityPickerState extends State<ProfileCityPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final locationSupported =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final height = math.min(
       600.0,
@@ -444,20 +510,28 @@ class _ProfileCityPickerState extends State<ProfileCityPicker> {
                     Material(
                       color: csSuccessSoft,
                       borderRadius: BorderRadius.circular(17),
-                      child: const ListTile(
-                        enabled: false,
-                        leading: Icon(
+                      child: ListTile(
+                        enabled:
+                            locationSupported &&
+                            !_locating &&
+                            _loadingCity == null,
+                        onTap: locationSupported ? _useCurrentLocation : null,
+                        leading: const Icon(
                           Icons.location_on_outlined,
                           color: csBrand,
                         ),
-                        title: Text(
+                        title: const Text(
                           'Gunakan lokasi saat ini',
                           style: TextStyle(
                             color: csBrand,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        subtitle: Text('Belum tersedia'),
+                        subtitle: _locating
+                            ? const Text('Mencari kota dari lokasi…')
+                            : locationSupported
+                            ? null
+                            : const Text('Belum tersedia'),
                       ),
                     ),
                     const SizedBox(height: 18),

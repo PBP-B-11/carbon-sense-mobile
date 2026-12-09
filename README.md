@@ -57,17 +57,13 @@ Setiap anggota melanjutkan modul yang sama dengan Proyek Tengah Semester.
 - Berita lingkungan dalam bahasa Indonesia dari **GNews API**, yang bisa dibagikan sebagai postingan.
 - Pembatasan frekuensi aksi (cooldown) untuk mencegah spam.
 
-### Beranda
-- Menampilkan total emisi minggu ini (dari Carbon Tracker), tips hari ini, empat kartu modul, dan tiga berita terbaru dengan berita cadangan bila GNews gagal.
-- Beranda sudah ada di situs web (tanggung jawab M Naufal Abyaz Bawono) dan di aplikasi mobile menjadi tab pertama di kerangka aplikasi.
-
 ---
 
 ## Peran Pengguna
 
 | Peran | Hak akses |
 | :--- | :--- |
-| **Tamu** (belum login) | Melihat Beranda, katalog tantangan dan lencana, serta feed komunitas; mendaftar dan masuk. |
+| **Tamu** (belum login) | Melihat katalog tantangan dan lencana serta feed komunitas, mendaftar, dan masuk. |
 | **Pengguna terdaftar** | Mencatat aktivitas, mengikuti tantangan dan check-in, memposting dan berkomentar, serta mengatur profilnya. |
 | **Administrator (superuser)** | Mengelola katalog tantangan melalui situs web. Aplikasi mobile mencakup alur pengguna. |
 
@@ -93,7 +89,7 @@ Karena memakai database yang sama, data yang diubah di aplikasi langsung terliha
 
 ### Struktur kode API di repo Django
 
-Endpoint mobile didaftarkan di `carbon_sense/api_urls.py` dan dipasang di `/api/v1/`. View API berada di `api_views.py` pada aplikasi Django masing-masing (`home`, `profil`, `tracker`, `challenges`, dan `community`), serta memakai model dan layanan backend yang sama dengan situs web.
+Endpoint mobile didaftarkan di `carbon_sense/api_urls.py` dan dipasang di `/api/v1/`. View API berada di `api_views.py` pada aplikasi Django masing-masing (`profil`, `tracker`, `challenges`, dan `community`), serta memakai model dan layanan backend yang sama dengan situs web.
 
 ### Autentikasi
 
@@ -103,7 +99,7 @@ Flutter menggunakan token DRF. Login dan registrasi mengembalikan `token` dan `u
 
 ## Navigasi Aplikasi
 
-Bottom navigation membuka lima halaman terpisah: **Beranda**, **Tracker**, **Profil**, **Challenges**, dan **Komunitas**. Untuk mencoba kerangkanya, jalankan `flutter run` lalu ketuk setiap tab. Halaman modul masih berupa tampilan awal dan belum terhubung ke API.
+Aplikasi langsung membuka **Tracker**. Gunakan navigasi bawah untuk membuka **Tracker**, **Profil**, **Challenges**, dan **Komunitas**.
 
 ---
 
@@ -124,14 +120,6 @@ Semua path berada di bawah `/api/v1/`. Endpoint berikut sudah diimplementasikan 
 | POST | `challenges/<uuid:id>/leave/` | ya | Berhenti dari tantangan aktif | lokal |
 
 Pengelolaan katalog oleh admin dilakukan melalui situs web; endpoint CRUD admin tidak tersedia di API mobile.
-
-### Beranda (M Naufal Abyaz Bawono)
-
-| Metode | Endpoint | Login | Fungsi | Status |
-| :--- | :--- | :---: | :--- | :--- |
-| GET | `home/` | opsional | Ringkasan beranda; data emisi personal mengikuti token jika dikirim | lokal |
-
-Bergantung pada data Carbon Tracker (total emisi) dan Green Community (berita).
 
 ### Carbon Tracker (Putu Rizki Manik Widiadnyana)
 
@@ -184,7 +172,7 @@ Riwayat aktivitas, feed, dan komentar menggunakan pagination `?page=`. ID aktivi
 
 - **Climatiq API** (https://www.climatiq.io/docs/api-reference): faktor emisi untuk Carbon Tracker. Estimasi daging memakai faktor CONCITO/2-0 LCA, Big Climate Database v1.2, wilayah Prancis, tahun 2024. Ini perkiraan referensi, bukan faktor khusus Indonesia. Sumber: [Big Climate Database](https://thebigclimatedatabase.com/).
 - **Open-Meteo** (https://open-meteo.com/): cuaca, kualitas udara (estimasi model Open-Meteo dan CAMS), dan pencarian kota.
-- **GNews API** (https://gnews.io/): berita iklim dan lingkungan berbahasa Indonesia untuk Beranda dan Green Community.
+- **GNews API** (https://gnews.io/): berita iklim dan lingkungan berbahasa Indonesia untuk Green Community.
 
 Semua dipanggil oleh server Django dan hasilnya di-cache. Aplikasi mobile tidak memanggil layanan ini secara langsung.
 
@@ -210,7 +198,6 @@ lib/
   main.dart               # titik masuk dan kerangka navigasi
   core/                   # klien HTTP, konfigurasi URL dasar, autentikasi
   modules/
-    beranda/
     tracker/              # Modul 1
     profil/               # Modul 2
     challenges/           # Modul 3
