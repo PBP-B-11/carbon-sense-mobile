@@ -1,23 +1,29 @@
-import '../../core/api_client.dart';
-import 'tracker_models.dart';
+import '../../../core/api_client.dart';
+import '../models/activity.dart';
+import '../models/dashboard.dart';
 
 /// Endpoint Carbon Tracker di bawah `/api/v1/tracker/`.
+///
+/// Semua permintaan memakai token dari [ApiClient]. Galat jaringan, sesi
+/// berakhir, dan respons yang tidak terbaca dilempar sebagai [ApiException].
 class TrackerApi {
   TrackerApi(this.api);
 
   final ApiClient api;
 
+  /// Ringkasan emisi untuk [period].
   Future<TrackerDashboard> dashboard(TrackerPeriod period) => _parse(
     api.request('GET', 'tracker/dashboard/', query: {'period': period.value}),
     TrackerDashboard.fromJson,
   );
 
+  /// Riwayat aktivitas, terbaru dulu. [page] dimulai dari 1.
   Future<ActivityPage> activities({int page = 1}) => _parse(
     api.request('GET', 'tracker/activities/', query: {'page': '$page'}),
     ActivityPage.fromJson,
   );
 
-  /// Estimasi emisi dalam kg CO₂e tanpa menyimpan aktivitas.
+  /// Perkiraan emisi dalam kg CO₂e tanpa menyimpan aktivitas.
   Future<double> estimate(ActivityInput input) => _parse(
     api.request('POST', 'tracker/estimate/', body: input.toJson()),
     (data) => ((data['estimate'] as Map)['co2e'] as num).toDouble(),
@@ -37,7 +43,8 @@ class TrackerApi {
     await api.request('DELETE', 'tracker/activities/$id/');
   }
 
-  // Respons yang bentuknya tidak sesuai ditampilkan sebagai galat biasa.
+  /// Menjalankan [parse] pada respons. Respons yang bentuknya tidak sesuai
+  /// ditampilkan sebagai galat biasa, bukan membuat aplikasi berhenti.
   Future<T> _parse<T>(
     Future<Map<String, dynamic>> response,
     T Function(Map<String, dynamic>) parse,

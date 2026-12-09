@@ -7,7 +7,7 @@ import 'modules/komunitas/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
 import 'modules/profil/profile_dashboard.dart';
 import 'modules/shared/auth_session.dart';
-import 'modules/tracker/tracker_page.dart';
+import 'modules/tracker/screens/tracker_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

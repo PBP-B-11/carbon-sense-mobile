@@ -1,6 +1,8 @@
-import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_style.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_widgets.dart';
+import 'package:carbon_sense_mobile/modules/tracker/models/activity.dart';
+import 'package:carbon_sense_mobile/modules/tracker/models/activity_type.dart';
+import 'package:carbon_sense_mobile/modules/tracker/models/emission_level.dart';
+import 'package:carbon_sense_mobile/modules/tracker/utils/format.dart';
+import 'package:carbon_sense_mobile/modules/tracker/widgets/activity_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
