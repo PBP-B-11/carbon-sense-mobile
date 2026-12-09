@@ -575,6 +575,45 @@ void main() {
         expect(find.text('Berita hangat'), findsOneWidget);
       });
 
+      testWidgets('opens the article from the carousel and from a post', (
+        tester,
+      ) async {
+        // Layar tinggi supaya postingan di bawah carousel ikut terbangun.
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final opened = <Uri>[];
+        final original = launchNewsUrl;
+        addTearDown(() => launchNewsUrl = original);
+        var succeed = true;
+        launchNewsUrl = (url) async {
+          opened.add(url);
+          return succeed;
+        };
+        await pumpFeed(
+          tester,
+          (_) async => jsonResponse({
+            'next': null,
+            'results': [postJson],
+          }),
+          news: [article],
+        );
+
+        await tester.tap(find.text('Mangrove ditanam lagi'));
+        await tester.pumpAndSettle();
+        succeed = false;
+        await tester.tap(find.text('Baca berita'));
+        await tester.pumpAndSettle();
+
+        expect(opened, [
+          Uri.parse('https://example.com/mangrove'),
+          Uri.parse('https://example.com/hutan'),
+        ]);
+        expect(find.text('Berita tidak bisa dibuka.'), findsOneWidget);
+        // Mengetuk berita tidak membuka detail postingan.
+        expect(find.byTooltip('Kembali'), findsNothing);
+      });
+
       testWidgets('shares an article from the carousel without a caption', (
         tester,
       ) async {
@@ -883,7 +922,6 @@ void main() {
             ...comment(1),
             'author': 'sari',
             'content': 'Sudah diubah',
-            'edited_at': '2026-10-30T09:00:00Z',
           });
         });
         // Hanya komentar sendiri yang punya menu.
@@ -896,7 +934,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Komentar 1'), findsOneWidget);
 
-        expect(find.textContaining('diedit'), findsNothing);
         await tester.enterText(find.byType(TextField), 'Sudah diubah');
         await tester.pump();
         await tester.tap(find.byTooltip('Simpan komentar'));
@@ -906,7 +943,6 @@ void main() {
           find.widgetWithText(CommentTile, 'Sudah diubah'),
           findsOneWidget,
         );
-        expect(find.textContaining('· diedit'), findsOneWidget);
         expect(find.text('Mengedit komentar'), findsNothing);
         expect(find.widgetWithText(TextField, 'Draf baru'), findsOneWidget);
       });

@@ -87,7 +87,6 @@ class CommunityComment {
     required this.author,
     required this.content,
     required this.createdAt,
-    this.editedAt,
   });
 
   factory CommunityComment.fromJson(Map<String, dynamic> json) =>
@@ -97,7 +96,6 @@ class CommunityComment {
         author: json['author'] as String,
         content: json['content'] as String,
         createdAt: DateTime.parse(json['created_at'] as String),
-        editedAt: DateTime.tryParse(json['edited_at'] as String? ?? ''),
       );
 
   final int id;
@@ -105,11 +103,6 @@ class CommunityComment {
   final String author;
   final String content;
   final DateTime createdAt;
-
-  /// `null` jika belum pernah diedit, atau server belum mengirim `edited_at`.
-  final DateTime? editedAt;
-
-  bool get isEdited => editedAt != null;
 }
 
 class NewsArticle {
