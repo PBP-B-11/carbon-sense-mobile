@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/cs_theme.dart';
 import 'community_models.dart';
 
-const newsSoft = Color(0xFFD6EAEF);
-const newsStrong = Color(0xFF0D5267);
+const newsSoft = csInfoSoft;
+const newsStrong = csSky;
 
 /// Teks isi dengan Figtree. `fontVariations` diperlukan karena fontnya variabel.
 TextStyle communityText(
@@ -20,6 +21,59 @@ TextStyle communityText(
   height: 1.45,
   color: color,
 );
+
+/// Menyamakan font bawaan widget Material (tombol, dsb.) dengan design system:
+/// Figtree, dan tebal untuk label tombol.
+class CommunityTheme extends StatelessWidget {
+  const CommunityTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme.apply(fontFamily: 'Figtree');
+    return Theme(
+      data: theme.copyWith(
+        textTheme: text.copyWith(
+          labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Isi snackbar. Warnanya terang karena latar snackbar gelap.
+Widget communitySnackText(String message) =>
+    Text(message, style: communityText(14, color: csSurface));
+
+/// Membuka tautan di luar aplikasi. Bisa diganti saat tes.
+@visibleForTesting
+Future<bool> Function(Uri url) launchNewsUrl = (url) =>
+    launchUrl(url, mode: LaunchMode.externalApplication);
+
+/// Membuka artikel di browser.
+Future<void> openNews(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final uri = Uri.tryParse(url);
+  var opened = false;
+  // Hanya tautan web; skema lain tidak boleh dijalankan dari data server.
+  if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+    try {
+      opened = await launchNewsUrl(uri);
+    } on PlatformException {
+      // Ditangani sama seperti gagal membuka.
+    }
+  }
+  if (!opened) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: communitySnackText('Berita tidak bisa dibuka.')),
+      );
+  }
+}
 
 const _months = [
   'Jan',
@@ -85,17 +139,11 @@ class CommunityHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Modul 4, Green Community',
-          style: csHeading(
-            15,
-            color: csBrand,
-          ).copyWith(fontStyle: FontStyle.italic),
-        ),
+        Text('Modul 4, Green Community', style: csEyebrow()),
         const SizedBox(height: 4),
         Semantics(
           header: true,
-          child: Text('Ruang cerita hijau', style: csHeading(34)),
+          child: Text('Ruang cerita hijau', style: csDisplay()),
         ),
       ],
     );
@@ -203,9 +251,9 @@ class PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      GestureDetector(onTap: onOpen, child: _card());
+      GestureDetector(onTap: onOpen, child: _card(context));
 
-  Widget _card() {
+  Widget _card(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -228,6 +276,9 @@ class PostCard extends StatelessWidget {
               source: post.newsSource,
               title: post.newsTitle,
               snippet: post.newsSnippet,
+              onTap: post.newsUrl.isEmpty
+                  ? null
+                  : () => openNews(context, post.newsUrl),
             ),
           ],
           const SizedBox(height: 12),
@@ -311,7 +362,7 @@ class PostCard extends StatelessWidget {
               ),
               Text(
                 '${post.category.label} · ${timeAgo(post.createdAt)}'
-                '${post.isEdited ? ' · edited' : ''}',
+                '${post.isEdited ? ' · diedit' : ''}',
                 style: communityText(12, color: csMuted),
               ),
             ],
@@ -335,46 +386,76 @@ class NewsPreview extends StatelessWidget {
     required this.source,
     required this.title,
     required this.snippet,
+    this.onTap,
   });
 
   final String source;
   final String title;
   final String snippet;
 
+  /// Membuka artikel. `null` jika hanya pratinjau.
+  final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: newsSoft,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: newsStrong),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (source.isNotEmpty)
-          Text(
-            source,
-            style: communityText(
-              12,
-              weight: FontWeight.w700,
-              color: newsStrong,
+  Widget build(BuildContext context) {
+    final card = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: newsSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: newsStrong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (source.isNotEmpty)
+            Text(
+              source,
+              style: communityText(
+                12,
+                weight: FontWeight.w700,
+                color: newsStrong,
+              ),
             ),
-          ),
-        Text(title, style: csHeading(16)),
-        if (snippet.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            snippet,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: communityText(12, color: newsStrong),
-          ),
+          Text(title, style: csHeading(16)),
+          if (snippet.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              snippet,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: communityText(12, color: newsStrong),
+            ),
+          ],
+          if (onTap != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Baca berita',
+                  style: communityText(
+                    12,
+                    weight: FontWeight.w700,
+                    color: newsStrong,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.open_in_new, size: 14, color: newsStrong),
+              ],
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+    if (onTap == null) return card;
+    // Ketukan di sini tidak ikut membuka detail postingan.
+    return Semantics(
+      link: true,
+      child: GestureDetector(onTap: onTap, child: card),
+    );
+  }
 }
 
 class CommentTile extends StatelessWidget {
@@ -420,8 +501,7 @@ class CommentTile extends StatelessWidget {
                       style: communityText(13, weight: FontWeight.w700),
                     ),
                     Text(
-                      '${timeAgo(comment.createdAt)}'
-                      '${comment.isEdited ? ' · edited' : ''}',
+                      timeAgo(comment.createdAt),
                       style: communityText(12, color: csMuted),
                     ),
                   ],
@@ -488,22 +568,24 @@ Future<bool> confirmDestructive(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: csSurface,
-      title: Text(title, style: csHeading(20)),
-      content: Text(message, style: communityText(14)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          style: TextButton.styleFrom(foregroundColor: csInk),
-          child: Text(cancelLabel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: TextButton.styleFrom(foregroundColor: csDanger),
-          child: Text(confirmLabel),
-        ),
-      ],
+    builder: (context) => CommunityTheme(
+      child: AlertDialog(
+        backgroundColor: csSurface,
+        title: Text(title, style: csHeading(20)),
+        content: Text(message, style: communityText(14)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(foregroundColor: csInk),
+            child: Text(cancelLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: csDanger),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
     ),
   );
   return confirmed == true;
@@ -542,4 +624,76 @@ class CommunityMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ajakan masuk untuk tamu, sama seperti di tab Challenges.
+class CommunityGuestBanner extends StatelessWidget {
+  const CommunityGuestBanner({super.key, this.onSignIn});
+
+  /// Membuka tab Profil. Tombol disembunyikan jika `null`.
+  final VoidCallback? onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: csSurface,
+        borderRadius: csCardRadius,
+        border: Border.all(color: csInk, width: 2),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 21,
+                backgroundColor: csLichen,
+                foregroundColor: csInk,
+                child: Icon(Icons.lock_outline, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Masuk untuk ikut bercerita',
+                      style: communityText(14, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Masuk agar bisa menulis, menyukai, dan berkomentar.',
+                      style: communityText(12, color: csMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (onSignIn != null) ...[
+            const SizedBox(height: 14),
+            CsPrimaryButton(label: 'Masuk', height: 46, onPressed: onSignIn),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pesan saat tamu mencoba aksi yang butuh akun.
+void showSignInPrompt(BuildContext context, VoidCallback? onSignIn) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: communitySnackText(
+          'Silakan masuk di tab Profil terlebih dahulu.',
+        ),
+        // Tanpa ini, snackbar bertombol tidak hilang sendiri.
+        persist: false,
+        action: onSignIn == null
+            ? null
+            : SnackBarAction(label: 'Masuk', onPressed: onSignIn),
+      ),
+    );
 }

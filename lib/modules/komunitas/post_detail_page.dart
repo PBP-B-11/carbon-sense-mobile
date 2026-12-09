@@ -13,6 +13,7 @@ class PostDetailPage extends StatefulWidget {
     required this.api,
     required this.post,
     required this.onPostChanged,
+    this.onSignIn,
   });
 
   final CommunityApi api;
@@ -20,6 +21,9 @@ class PostDetailPage extends StatefulWidget {
 
   /// Dipanggil saat jumlah suka atau komentar berubah, agar feed ikut berubah.
   final ValueChanged<CommunityPost> onPostChanged;
+
+  /// Menutup layar ini lalu membuka tab Profil.
+  final VoidCallback? onSignIn;
 
   @override
   State<PostDetailPage> createState() => _PostDetailPageState();
@@ -142,7 +146,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   Future<void> _toggleLike() async {
     final token = AuthSession.token.value;
     if (token == null) {
-      _notify('Silakan masuk di tab Profil terlebih dahulu.');
+      showSignInPrompt(context, widget.onSignIn);
       return;
     }
     if (_liking) return;
@@ -167,7 +171,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (token == null) return;
     final editing = _editing;
     final content = _input.text.trim();
-    // Tanpa perubahan tidak perlu dikirim, agar tidak ditandai diedit.
+    // Tanpa perubahan tidak perlu dikirim ke server.
     if (editing != null && content == editing.content.trim()) {
       _stopEditing();
       return;
@@ -289,45 +293,49 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void _notify(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: communitySnackText(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: csCanvas,
-      appBar: AppBar(
+    return CommunityTheme(
+      child: Scaffold(
         backgroundColor: csCanvas,
-        title: Text('Postingan', style: csHeading(20)),
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                color: csBrand,
-                onRefresh: _load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  children: [
-                    PostCard(post: _post, onLike: _toggleLike),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Komentar (${_post.commentCount})',
-                      style: csHeading(20),
-                    ),
-                    const SizedBox(height: 12),
-                    ..._commentList(),
-                  ],
+        appBar: AppBar(
+          backgroundColor: csCanvas,
+          leadingWidth: 76,
+          leading: const Center(child: CsBackButton()),
+          title: Text('Postingan', style: csHeading(20)),
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  color: csBrand,
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    children: [
+                      PostCard(post: _post, onLike: _toggleLike),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Komentar (${_post.commentCount})',
+                        style: csHeading(20),
+                      ),
+                      const SizedBox(height: 12),
+                      ..._commentList(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            ValueListenableBuilder(
-              valueListenable: AuthSession.token,
-              builder: (context, token, _) => _inputBar(token != null),
-            ),
-          ],
+              ValueListenableBuilder(
+                valueListenable: AuthSession.token,
+                builder: (context, token, _) => _inputBar(token != null),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -374,10 +382,23 @@ class _PostDetailPageState extends State<PostDetailPage> {
         border: Border(top: BorderSide(color: csBorderSubtle)),
       ),
       child: !signedIn
-          ? Text(
-              'Masuk lewat tab Profil untuk berkomentar.',
-              textAlign: TextAlign.center,
-              style: communityText(14, color: csMuted),
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Masuk lewat tab Profil untuk berkomentar.',
+                  textAlign: TextAlign.center,
+                  style: communityText(14, color: csMuted),
+                ),
+                if (widget.onSignIn != null) ...[
+                  const SizedBox(height: 8),
+                  CsPrimaryButton(
+                    label: 'Masuk',
+                    height: 46,
+                    onPressed: widget.onSignIn,
+                  ),
+                ],
+              ],
             )
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -421,8 +442,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       onPressed: canSend ? _send : null,
                       style: IconButton.styleFrom(
                         fixedSize: const Size(48, 48),
-                        backgroundColor: csBrand,
-                        foregroundColor: csSurface,
+                        backgroundColor: csPrimary,
+                        foregroundColor: csOnPrimary,
                       ),
                       icon: Icon(
                         _editing == null ? Icons.send_outlined : Icons.check,

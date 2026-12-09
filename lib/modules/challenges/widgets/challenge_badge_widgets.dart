@@ -128,17 +128,24 @@ class BadgesPreviewCard extends StatelessWidget {
           Row(
             children: [
               Text('Lencana', style: csHeading(18)),
-              const Spacer(),
-              InkWell(
-                onTap: onSeeAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    '$earnedCount dari ${badges.length} · Lihat semua',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: csBrand,
+              const SizedBox(width: 8),
+              // Tautan boleh turun baris di layar sempit atau teks besar.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    onTap: onSeeAll,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        '$earnedCount dari ${badges.length} · Lihat semua',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: csBrand,
+                        ),
+                      ),
                     ),
                   ),
                 ),

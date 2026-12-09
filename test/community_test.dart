@@ -434,6 +434,28 @@ void main() {
       expect(find.byTooltip('Suka'), findsOneWidget);
     });
 
+    testWidgets('guests get a button that leads to sign in', (tester) async {
+      var signIns = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: KomunitasPage(
+              client: MockClient(
+                (request) async => request.url.path.endsWith('/news/')
+                    ? jsonResponse({'results': <Object>[]})
+                    : page([1]),
+              ),
+              onSignIn: () => signIns++,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Masuk'));
+      expect(signIns, 1);
+    });
+
     testWidgets('guests are asked to sign in before writing', (tester) async {
       await pumpFeed(tester, (_) async => page([1]));
 
@@ -553,6 +575,45 @@ void main() {
         expect(find.text('Berita hangat'), findsOneWidget);
       });
 
+      testWidgets('opens the article from the carousel and from a post', (
+        tester,
+      ) async {
+        // Layar tinggi supaya postingan di bawah carousel ikut terbangun.
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final opened = <Uri>[];
+        final original = launchNewsUrl;
+        addTearDown(() => launchNewsUrl = original);
+        var succeed = true;
+        launchNewsUrl = (url) async {
+          opened.add(url);
+          return succeed;
+        };
+        await pumpFeed(
+          tester,
+          (_) async => jsonResponse({
+            'next': null,
+            'results': [postJson],
+          }),
+          news: [article],
+        );
+
+        await tester.tap(find.text('Mangrove ditanam lagi'));
+        await tester.pumpAndSettle();
+        succeed = false;
+        await tester.tap(find.text('Baca berita'));
+        await tester.pumpAndSettle();
+
+        expect(opened, [
+          Uri.parse('https://example.com/mangrove'),
+          Uri.parse('https://example.com/hutan'),
+        ]);
+        expect(find.text('Berita tidak bisa dibuka.'), findsOneWidget);
+        // Mengetuk berita tidak membuka detail postingan.
+        expect(find.byTooltip('Kembali'), findsNothing);
+      });
+
       testWidgets('shares an article from the carousel without a caption', (
         tester,
       ) async {
@@ -597,7 +658,7 @@ void main() {
         }
 
         await attach();
-        await tester.tap(find.text('Batalkan Berita'));
+        await tester.tap(find.text('Batalkan berita'));
         await tester.pumpAndSettle();
         expect(find.byType(NewsPreview), findsNothing);
 
@@ -717,14 +778,14 @@ void main() {
             'updated_at': '2026-10-30T09:00:00Z',
           }),
         );
-        expect(find.textContaining('edited'), findsNothing);
+        expect(find.textContaining('diedit'), findsNothing);
 
         // Menyimpan tanpa perubahan tidak mengirim apa pun.
         await choose(tester, 'Edit postingan');
         await tester.tap(find.text('Simpan'));
         await tester.pumpAndSettle();
         expect(sent, isEmpty);
-        expect(find.textContaining('edited'), findsNothing);
+        expect(find.textContaining('diedit'), findsNothing);
 
         await choose(tester, 'Edit postingan');
         await tester.enterText(find.byType(TextField), 'Caption baru');
@@ -732,7 +793,7 @@ void main() {
         await tester.tap(find.text('Simpan'));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('· edited'), findsOneWidget);
+        expect(find.textContaining('· diedit'), findsOneWidget);
       });
 
       testWidgets('a news post can be saved without caption', (tester) async {
@@ -836,7 +897,7 @@ void main() {
         expect(find.widgetWithText(CommentTile, 'Komentar 9'), findsOneWidget);
         expect(find.text('Komentar (2)'), findsOneWidget);
 
-        await tester.pageBack();
+        await tester.tap(find.byTooltip('Kembali'));
         await tester.pumpAndSettle();
         expect(find.text('2 komentar'), findsOneWidget);
       });
@@ -861,7 +922,6 @@ void main() {
             ...comment(1),
             'author': 'sari',
             'content': 'Sudah diubah',
-            'edited_at': '2026-10-30T09:00:00Z',
           });
         });
         // Hanya komentar sendiri yang punya menu.
@@ -874,7 +934,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Komentar 1'), findsOneWidget);
 
-        expect(find.textContaining('edited'), findsNothing);
         await tester.enterText(find.byType(TextField), 'Sudah diubah');
         await tester.pump();
         await tester.tap(find.byTooltip('Simpan komentar'));
@@ -884,7 +943,6 @@ void main() {
           find.widgetWithText(CommentTile, 'Sudah diubah'),
           findsOneWidget,
         );
-        expect(find.textContaining('· edited'), findsOneWidget);
         expect(find.text('Mengedit komentar'), findsNothing);
         expect(find.widgetWithText(TextField, 'Draf baru'), findsOneWidget);
       });
@@ -926,7 +984,7 @@ void main() {
         expect(find.byType(CommentTile), findsNothing);
         expect(find.text('Komentar (0)'), findsOneWidget);
 
-        await tester.pageBack();
+        await tester.tap(find.byTooltip('Kembali'));
         await tester.pumpAndSettle();
         expect(find.text('0 komentar'), findsOneWidget);
       });
