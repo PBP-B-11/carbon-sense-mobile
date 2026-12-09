@@ -1,6 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
@@ -162,6 +165,9 @@ class _SwipeToJoinState extends State<SwipeToJoin> {
   /// How far the finger has dragged, 0 to 1 of the tile width.
   final _progress = ValueNotifier<double>(0);
 
+  /// Whether letting go would join, to tick once as the threshold is crossed.
+  bool _reached = false;
+
   @override
   void dispose() {
     _progress.dispose();
@@ -176,7 +182,13 @@ class _SwipeToJoinState extends State<SwipeToJoin> {
           ? DismissDirection.startToEnd
           : DismissDirection.none,
       dismissThresholds: const {DismissDirection.startToEnd: _threshold},
-      onUpdate: (details) => _progress.value = details.progress,
+      onUpdate: (details) {
+        _progress.value = details.progress;
+        if (details.reached != _reached) {
+          _reached = details.reached;
+          unawaited(HapticFeedback.selectionClick());
+        }
+      },
       confirmDismiss: (_) async {
         widget.onJoin();
         return false;
@@ -197,22 +209,30 @@ class _SwipeBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.only(left: 22),
-      decoration: BoxDecoration(color: csLichen, borderRadius: csCardRadius),
-      child: ValueListenableBuilder<double>(
-        valueListenable: progress,
-        builder: (context, value, _) {
-          final ready = value >= threshold;
-          return Row(
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      builder: (context, value, _) {
+        final fraction = (value / threshold).clamp(0.0, 1.0);
+        final ready = value >= threshold;
+        return Container(
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.only(left: 22),
+          decoration: BoxDecoration(
+            color: Color.lerp(csSurface, csLichen, fraction),
+            borderRadius: csCardRadius,
+          ),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Transform.scale(
-                scale: 0.7 + 0.5 * (value / threshold).clamp(0.0, 1.0),
-                child: Icon(
-                  ready ? Icons.check_circle : Icons.add_task,
-                  color: csInk,
+                scale: 0.7 + 0.5 * fraction,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 150),
+                  child: Icon(
+                    ready ? Icons.check_circle : Icons.add_task,
+                    key: ValueKey(ready),
+                    color: csInk,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -227,9 +247,9 @@ class _SwipeBackground extends StatelessWidget {
                 ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
