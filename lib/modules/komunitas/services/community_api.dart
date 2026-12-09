@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'community_models.dart';
+import '../models/community_models.dart';
 
 class CommunityApi {
   CommunityApi(this.client);

@@ -2,10 +2,13 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
+import 'community_format.dart';
+import 'community_message.dart';
+import 'community_style.dart';
+import 'news_launcher.dart';
 
 /// Sumber dan umur berita, misalnya "Kompas · 2 jam lalu".
 String _meta(NewsArticle article) => [

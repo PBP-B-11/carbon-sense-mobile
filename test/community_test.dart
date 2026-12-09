@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:carbon_sense_mobile/modules/komunitas/community_api.dart';
-import 'package:carbon_sense_mobile/modules/komunitas/community_models.dart';
-import 'package:carbon_sense_mobile/modules/komunitas/community_widgets.dart';
-import 'package:carbon_sense_mobile/modules/komunitas/komunitas_page.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/services/community_api.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/models/community_models.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/widgets/comment_tile.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/widgets/community_format.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/widgets/news_launcher.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/widgets/news_preview.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/widgets/post_card.dart';
+import 'package:carbon_sense_mobile/modules/komunitas/screens/komunitas_page.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

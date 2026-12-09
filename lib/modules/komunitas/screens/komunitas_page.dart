@@ -1,12 +1,17 @@
+import '../widgets/community_header.dart';
+import '../widgets/community_message.dart';
+import '../widgets/community_style.dart';
+import '../widgets/owner_actions.dart';
+import '../widgets/post_card.dart';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../shared/auth_session.dart';
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
-import 'news_widgets.dart';
+import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
+import '../widgets/news_widgets.dart';
 import 'post_detail_page.dart';
 import 'post_form_page.dart';
 
@@ -180,11 +185,8 @@ class _KomunitasPageState extends State<KomunitasPage> {
   }
 
   Future<void> _toggleLike(CommunityPost post) async {
-    final token = AuthSession.token.value;
-    if (token == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    final token = requireSignIn(context, widget.onSignIn);
+    if (token == null) return;
     if (!_pendingLikes.add(post.id)) return;
     final error = await _api.toggleLike(
       post,
@@ -242,10 +244,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
 
   /// [article] diisi saat membagikan berita.
   Future<void> _openPostForm([NewsArticle? article]) async {
-    if (AuthSession.token.value == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    if (requireSignIn(context, widget.onSignIn) == null) return;
     final post = await Navigator.of(context).push<CommunityPost>(
       MaterialPageRoute(
         builder: (_) => PostFormPage(api: _api, article: article),
