@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_page.dart';
+import 'package:carbon_sense_mobile/modules/tracker/screens/tracker_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

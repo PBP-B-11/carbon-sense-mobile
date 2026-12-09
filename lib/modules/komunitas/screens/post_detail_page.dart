@@ -1,10 +1,15 @@
+import '../widgets/comment_tile.dart';
+import '../widgets/community_message.dart';
+import '../widgets/community_style.dart';
+import '../widgets/owner_actions.dart';
+import '../widgets/post_card.dart';
+
 import 'package:flutter/material.dart';
 
-import '../shared/auth_session.dart';
-import '../shared/cs_theme.dart';
-import 'community_api.dart';
-import 'community_models.dart';
-import 'community_widgets.dart';
+import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
+import '../services/community_api.dart';
+import '../models/community_models.dart';
 
 /// Detail postingan beserta komentarnya.
 class PostDetailPage extends StatefulWidget {
@@ -144,11 +149,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _toggleLike() async {
-    final token = AuthSession.token.value;
-    if (token == null) {
-      showSignInPrompt(context, widget.onSignIn);
-      return;
-    }
+    final token = requireSignIn(context, widget.onSignIn);
+    if (token == null) return;
     if (_liking) return;
     _liking = true;
     final error = await widget.api.toggleLike(

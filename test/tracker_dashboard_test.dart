@@ -1,5 +1,6 @@
-import 'package:carbon_sense_mobile/modules/tracker/tracker_dashboard.dart';
-import 'package:carbon_sense_mobile/modules/tracker/tracker_models.dart';
+import 'package:carbon_sense_mobile/modules/tracker/models/dashboard.dart';
+import 'package:carbon_sense_mobile/modules/tracker/widgets/dashboard/category_breakdown.dart';
+import 'package:carbon_sense_mobile/modules/tracker/widgets/dashboard/stat_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
