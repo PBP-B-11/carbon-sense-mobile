@@ -5,6 +5,24 @@ import 'package:flutter/material.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../widgets/challenge_badge_widgets.dart';
+import '../widgets/challenge_motion.dart';
+import '../widgets/challenge_style.dart';
+import '../widgets/challenge_subpage.dart';
+import '../widgets/challenges_sections.dart';
+
+const _columns = 3;
+const _crossSpacing = 10.0;
+
+/// Normal cell shape: width / height.
+const _cellAspect = 0.54;
+
+/// Part of a cell's height that does not grow with the text size: padding,
+/// badge circle and gaps.
+const _cellFixedHeight = 114.0;
+
+/// Part of a cell's height taken by the name (2 lines) and the requirement
+/// (3 lines) at the normal text size.
+const _cellTextHeight = 90.0;
 
 /// Full list of badges: earned ones on a card, locked ones greyed out.
 class ChallengeBadgesPage extends StatelessWidget {
@@ -19,42 +37,15 @@ class ChallengeBadgesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: csCanvas,
-      body: SafeArea(
-        child: CsPageWidth(
-          child: Column(
-            children: [
-              _topBar(),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  children: [
-                    _summaryCard(),
-                    const SizedBox(height: 20),
-                    Text('Sudah didapat & terkunci', style: csHeading(18)),
-                    const SizedBox(height: 12),
-                    _badgeGrid(context),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _topBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(
-        children: [
-          const CsBackButton(),
-          const SizedBox(width: 12),
-          Expanded(child: Text('Lencana', style: csHeading(18))),
-        ],
-      ),
+    return ChallengeSubpage(
+      title: 'Lencana',
+      children: [
+        _summaryCard(),
+        const SizedBox(height: 20),
+        const ChallengeSectionHeading('Sudah didapat & terkunci', size: 18),
+        const SizedBox(height: 12),
+        _badgeGrid(context),
+      ],
     );
   }
 
@@ -69,29 +60,13 @@ class ChallengeBadgesPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              // Expanded lets the title wrap instead of overflowing when the
-              // user has a large text size.
-              Expanded(
-                child: Text(
-                  '$earnedCount dari ${badges.length} didapat',
-                  style: csHeading(18),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '$points poin',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: csBrand,
-                ),
-              ),
-            ],
+          ChallengeSectionHeading(
+            '$earnedCount dari ${badges.length} didapat',
+            size: 18,
+            trailing: Text('$points poin', style: challengeAccentLabel),
           ),
           const SizedBox(height: 12),
-          CsProgressBar(percent: percent),
+          AnimatedChallengeBar(percent: percent),
         ],
       ),
     );
@@ -103,48 +78,49 @@ class ChallengeBadgesPage extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 3;
-        const crossSpacing = 10.0;
         final cellWidth =
-            (constraints.maxWidth - (columns - 1) * crossSpacing) / columns;
-        // Normal look: width / 0.54. Never smaller than what the text needs:
-        // padding, circle and gaps (114) plus the name (2 lines) and the
-        // requirement (3 lines), which grow with the text size.
+            (constraints.maxWidth - (_columns - 1) * _crossSpacing) / _columns;
         final cellHeight = math.max(
-          cellWidth / 0.54,
-          114 + textScaler.scale(90),
+          cellWidth / _cellAspect,
+          _cellFixedHeight + textScaler.scale(_cellTextHeight),
         );
         return GridView.count(
-          crossAxisCount: columns,
+          crossAxisCount: _columns,
           mainAxisSpacing: 12,
-          crossAxisSpacing: crossSpacing,
+          crossAxisSpacing: _crossSpacing,
           childAspectRatio: cellWidth / cellHeight,
           // The grid sits inside a ListView, so it must size itself and let
           // the ListView do the scrolling.
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (final badge in badges)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  // Only earned badges get a card; locked ones stay plain.
-                  color: badge.isEarned ? csSurface : Colors.transparent,
-                  borderRadius: csCardRadius,
-                ),
-                child: ChallengeBadgeItem(
-                  badge: badge,
-                  circleSize: 72,
-                  nameSize: 13,
-                  showRequirement: true,
-                ),
-              ),
-          ],
+          children: [for (final badge in badges) _BadgeCell(badge: badge)],
         );
       },
+    );
+  }
+}
+
+/// One badge in the grid. Only earned badges get a card; locked ones stay
+/// plain.
+class _BadgeCell extends StatelessWidget {
+  const _BadgeCell({required this.badge});
+
+  final ChallengeBadge badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+      decoration: BoxDecoration(
+        color: badge.isEarned ? csSurface : Colors.transparent,
+        borderRadius: csCardRadius,
+      ),
+      child: ChallengeBadgeItem(
+        badge: badge,
+        circleSize: 72,
+        nameSize: 13,
+        showRequirement: true,
+      ),
     );
   }
 }

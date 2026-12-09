@@ -1,56 +1,76 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../../core/api_client.dart' show ApiException;
 import '../../shared/auth_session.dart';
-import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
-import '../services/challenges_api.dart';
-import '../services/expired_session.dart';
+import '../state/challenges_controller.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_dialogs.dart';
+import '../widgets/challenge_feedback.dart';
+import '../widgets/challenge_motion.dart';
 import '../widgets/challenge_progress_card.dart';
+import '../widgets/challenge_quick_actions.dart';
 import '../widgets/challenge_style.dart';
+import '../widgets/challenge_subpage.dart';
+
+/// Height of the buttons in the bottom action bar.
+const _actionHeight = 52.0;
 
 /// Detail screen of one challenge. From here the user can join, check in or
 /// leave. The page stays open after each action and updates itself.
+///
+/// It reads everything from the same [ChallengesController] as the list
+/// behind it, so the two can never show different things.
 class ChallengeDetailPage extends StatefulWidget {
   const ChallengeDetailPage({
     super.key,
     required this.item,
-    required this.api,
-    required this.activeProgress,
-    this.onChanged,
+    required this.controller,
     this.onSignIn,
+    this.heroTag,
   });
 
+  /// The challenge as it was when the page opened. Used when the controller no
+  /// longer lists it (for example the list is filtered).
   final ChallengeItem item;
-  final ChallengesApi api;
 
-  /// The user's active challenge when the page was opened (null if none).
-  final ActiveChallengeProgress? activeProgress;
-
-  /// Called after a join, check-in or leave so the list behind can refresh.
-  final VoidCallback? onChanged;
+  final ChallengesController controller;
 
   /// Opens the sign-in flow (Profil tab) for guests.
   final VoidCallback? onSignIn;
+
+  /// When set, the icon is a [Hero] with this tag, flying in from the tile.
+  final String? heroTag;
 
   @override
   State<ChallengeDetailPage> createState() => _ChallengeDetailPageState();
 }
 
 class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
-  bool _busy = false;
+  ChallengesController get _controller => widget.controller;
 
-  // Copied into the state because it changes after join / leave.
-  late ActiveChallengeProgress? _active = widget.activeProgress;
+  /// The live copy (participants and join state change after an action).
+  ChallengeItem get _item =>
+      _controller.itemById(widget.item.id) ?? widget.item;
+
+  bool get _isLoggedIn => _controller.isLoggedIn;
+
+  /// The user's active challenge. A signed-out user has none, even during the
+  /// moment before the controller has cleared its data.
+  ActiveChallengeProgress? get _active =>
+      _isLoggedIn ? _controller.progress?.active : null;
+
+  /// The user is doing this very challenge.
+  bool get _isThisActive => _active?.challengeId == widget.item.id;
+
+  /// The user is doing a different challenge (only one is allowed at a time).
+  bool get _isOtherActive => _active != null && !_isThisActive;
 
   @override
   void initState() {
     super.initState();
-    // If the session ends (e.g. the token expired), show the guest view.
+    // Sign-out changes what this page offers, even if the controller has not
+    // finished clearing its data yet.
     AuthSession.token.addListener(_onAuthChanged);
   }
 
@@ -61,97 +81,42 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   }
 
   void _onAuthChanged() {
-    if (!mounted) return;
-    setState(() {
-      if (!_isLoggedIn) _active = null;
-    });
+    if (mounted) setState(() {});
   }
-
-  String? get _token => AuthSession.token.value;
-  bool get _isLoggedIn => _token != null && _token!.isNotEmpty;
-
-  /// The user is doing this very challenge.
-  bool get _isThisActive => _active?.challengeId == widget.item.id;
-
-  /// The user is doing a different challenge (only one is allowed at a time).
-  bool get _isOtherActive => _active != null && !_isThisActive;
 
   // ---------------------------------------------------------------- actions
 
-  /// Runs one server action (join / check-in / leave) and then refreshes.
-  /// [action] gets the login token and returns the message to show.
-  Future<void> _runAction(Future<String> Function(String token) action) async {
-    final token = _token;
-    if (token == null || token.isEmpty) {
-      showCsSnackBar(
-        context,
-        title: 'Silakan masuk di tab Profil terlebih dahulu.',
-        isInfo: true,
-      );
-      return;
-    }
-    if (_busy) return;
-
-    setState(() => _busy = true);
-    try {
-      final message = await action(token);
-      if (!mounted) return;
-      showCsSnackBar(context, title: message);
-      await _refreshProgress(token);
-    } on ApiException catch (error) {
-      // 401 = the saved token expired, so sign the user out.
-      if (error.statusCode == 401) await expireSession();
-      if (mounted) {
-        showCsSnackBar(context, title: error.message, isError: true);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// Re-reads the progress so this page shows the result in place, then lets
-  /// the list refresh too. If that fails the page would show stale buttons,
-  /// so it closes and the list recovers on its own.
-  Future<void> _refreshProgress(String token) async {
-    try {
-      final progress = await widget.api.getProgress(token);
-      if (!mounted) return;
-      setState(() => _active = progress.active);
-      widget.onChanged?.call();
-    } on ApiException {
-      widget.onChanged?.call();
-      if (mounted) Navigator.of(context).pop();
+  Future<void> _perform(
+    Future<ActionOutcome> Function(void Function(String message) onMessage) run,
+  ) async {
+    final outcome = await runChallengeAction(context, run, signInAsInfo: true);
+    // The quiet reload failed, so this page cannot be sure what it shows.
+    // Showing possibly stale buttons is worse than closing the page; the list
+    // behind it recovers on its own.
+    if (mounted &&
+        outcome.status == ActionStatus.done &&
+        !outcome.reconciled &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop();
     }
   }
 
   Future<void> _join() =>
-      _runAction((token) => widget.api.joinChallenge(widget.item.id, token));
+      _perform((onMessage) => _controller.join(_item, onMessage: onMessage));
 
-  Future<void> _checkIn() => _runAction((token) async {
-    final result = await widget.api.checkInChallenge(widget.item.id, token);
-    return result.fullMessage;
-  });
+  Future<void> _checkIn() => _perform(
+    (onMessage) => _controller.checkIn(widget.item.id, onMessage: onMessage),
+  );
 
   Future<void> _leave() async {
     final confirmed = await confirmLeaveChallenge(context, widget.item.title);
     if (!confirmed) return;
-    await _runAction(
-      (token) => widget.api.leaveChallenge(widget.item.id, token),
+    await _perform(
+      (onMessage) => _controller.leave(widget.item.id, onMessage: onMessage),
     );
   }
 
-  Future<void> _share() async {
-    final item = widget.item;
-    await Clipboard.setData(
-      ClipboardData(
-        text:
-            'Ikut tantangan "${item.title}" (+${item.points} poin) di Carbon Sense!',
-      ),
-    );
-    if (mounted) {
-      showCsSnackBar(context, title: 'Ajakan disalin ke clipboard.');
-    }
-  }
+  Future<void> _share() => copyChallengeInvite(context, widget.item);
 
   void _signIn() {
     Navigator.of(context).pop();
@@ -162,56 +127,41 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final item = widget.item;
-    return Scaffold(
-      backgroundColor: csCanvas,
-      bottomNavigationBar: _isLoggedIn ? _actionBar() : null,
-      body: SafeArea(
-        child: CsPageWidth(
-          child: Column(
-            children: [
-              _topBar(),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  children: [
-                    _ChallengeHero(item: item),
-                    const SizedBox(height: 18),
-                    if (item.badge != null) ...[
-                      _BadgeRewardCard(badgeName: item.badge!),
-                      const SizedBox(height: 18),
-                    ],
-                    if (_isThisActive)
-                      ChallengeProgressCard(active: _active!)
-                    else if (!_isLoggedIn)
-                      _guestCard(),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => ChallengeSubpage(
+        title: 'Detail tantangan',
+        action: IconButton(
+          tooltip: 'Bagikan',
+          onPressed: _share,
+          icon: const Icon(Icons.ios_share, color: csInk),
         ),
-      ),
-    );
-  }
-
-  Widget _topBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(
+        bottomBar: _isLoggedIn
+            ? _ActionBarFrame(child: _actionButtons())
+            : null,
         children: [
-          const CsBackButton(),
-          const SizedBox(width: 12),
-          Expanded(child: Text('Detail tantangan', style: csHeading(18))),
-          IconButton(
-            tooltip: 'Bagikan',
-            onPressed: _share,
-            icon: const Icon(Icons.ios_share, color: csInk),
-          ),
+          _ChallengeHero(item: _item, heroTag: widget.heroTag),
+          const SizedBox(height: 18),
+          ..._details,
         ],
       ),
     );
   }
+
+  /// The parts under the hero: reward, then progress (or a sign-in prompt).
+  List<Widget> get _details => [
+    if (_item.badge != null) ...[
+      _BadgeRewardCard(badgeName: _item.badge!),
+      const SizedBox(height: 18),
+    ],
+    if (_isThisActive)
+      CheckInCelebration(
+        trigger: _controller.celebrations,
+        child: ChallengeProgressCard(active: _active!),
+      )
+    else if (!_isLoggedIn)
+      _guestCard(),
+  ];
 
   Widget _guestCard() {
     return CsCard(
@@ -225,42 +175,57 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
           ),
           if (widget.onSignIn != null) ...[
             const SizedBox(height: 12),
-            CsPrimaryButton(label: 'Masuk', height: 46, onPressed: _signIn),
+            CsPrimaryButton(
+              label: 'Masuk',
+              height: challengeSignInButtonHeight,
+              onPressed: _signIn,
+            ),
           ],
         ],
       ),
     );
   }
 
-  /// Bar at the bottom of the screen. What it offers depends on the state:
-  /// leave + check-in, join, or "finish your other challenge first".
-  Widget _actionBar() {
-    final Widget buttons;
+  /// What the bottom bar offers depends on the state: leave + check-in, join,
+  /// or "finish your other challenge first".
+  Widget _actionButtons() {
     if (_isThisActive) {
-      buttons = Row(
+      return Row(
         children: [
-          _leaveButton(),
+          ChallengeLeaveButton(
+            height: _actionHeight,
+            onPressed: _controller.busy ? null : _leave,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: ChallengeCheckInButton(
               checkedToday: _active!.checkedToday,
-              busy: _busy,
-              height: 52,
+              busy: _controller.busy,
+              height: _actionHeight,
               onPressed: _checkIn,
             ),
           ),
         ],
       );
-    } else {
-      buttons = CsPrimaryButton(
-        height: 52,
-        label: _isOtherActive
-            ? 'Selesaikan/hentikan tantangan aktif dulu'
-            : 'Ikuti Tantangan',
-        onPressed: _busy || _isOtherActive ? null : _join,
-      );
     }
+    return CsPrimaryButton(
+      height: _actionHeight,
+      label: _isOtherActive
+          ? 'Selesaikan/hentikan tantangan aktif dulu'
+          : 'Ikuti Tantangan',
+      onPressed: _controller.busy || _isOtherActive ? null : _join,
+    );
+  }
+}
 
+/// White strip with a top border that holds the bottom action buttons.
+class _ActionBarFrame extends StatelessWidget {
+  const _ActionBarFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: csSurface,
@@ -270,33 +235,8 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-          child: buttons,
+          child: child,
         ),
-      ),
-    );
-  }
-
-  Widget _leaveButton() {
-    return Padding(
-      // Same 4px as the shadow under the green button, so they line up.
-      padding: const EdgeInsets.only(bottom: 4),
-      child: OutlinedButton(
-        onPressed: _busy ? null : _leave,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: csDanger,
-          minimumSize: const Size(0, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          side: const BorderSide(color: csDanger, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Figtree',
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        child: const Text('Berhenti'),
       ),
     );
   }
@@ -304,9 +244,10 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
 
 /// Dark green card with the icon, title, description and key numbers.
 class _ChallengeHero extends StatelessWidget {
-  const _ChallengeHero({required this.item});
+  const _ChallengeHero({required this.item, this.heroTag});
 
   final ChallengeItem item;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -322,11 +263,7 @@ class _ChallengeHero extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              CsIconCircle(
-                icon: challengeIconData(item.icon),
-                size: 52,
-                color: csLichen,
-              ),
+              _icon(),
               // Flexible + FittedBox: the pill shrinks instead of overflowing
               // next to the icon on a narrow screen with large text.
               Flexible(
@@ -366,6 +303,16 @@ class _ChallengeHero extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _icon() {
+    final circle = CsIconCircle(
+      icon: challengeIconData(item.icon),
+      size: 52,
+      color: csLichen,
+    );
+    final tag = heroTag;
+    return tag == null ? circle : Hero(tag: tag, child: circle);
   }
 }
 

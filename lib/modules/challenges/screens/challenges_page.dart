@@ -1,16 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../core/api_client.dart' show ApiException;
-import '../../shared/auth_session.dart';
-import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
 import '../services/challenges_api.dart';
-import '../services/expired_session.dart';
+import '../state/challenges_controller.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_badge_widgets.dart';
+import '../widgets/challenge_feedback.dart';
 import '../widgets/challenge_filters.dart';
+import '../widgets/challenge_motion.dart';
+import '../widgets/challenge_quick_actions.dart';
+import '../widgets/challenge_style.dart';
 import '../widgets/challenge_summary.dart';
 import '../widgets/challenge_tile.dart';
 import '../widgets/challenges_sections.dart';
@@ -20,7 +23,11 @@ import 'challenge_detail_page.dart';
 /// Main screen of the Eco-Challenges module.
 ///
 /// From top to bottom: header, the user's own challenge (or a sign-in
-/// banner), badges, then the searchable list of all challenges.
+/// banner), badges, then the searchable list of all challenges. The width is
+/// capped like the other modules, so it stays near the navigation pill.
+///
+/// The page only draws what the [ChallengesController] holds and forwards the
+/// user's taps to it.
 class ChallengesPage extends StatefulWidget {
   const ChallengesPage({super.key, this.client, this.onSignIn});
 
@@ -36,194 +43,48 @@ class ChallengesPage extends StatefulWidget {
 
 class _ChallengesPageState extends State<ChallengesPage> {
   late final _api = ChallengesApi(widget.client ?? http.Client());
+  late final _controller = ChallengesController(_api);
   final _searchController = TextEditingController();
-
-  // What the user picked in the filter bar ('' means "no filter").
-  String _category = '';
-  String _sort = '';
-
-  // What is on screen.
-  bool _loading = true; // full-page spinner (first load, filter changes)
-  bool _busy = false; // a join / check-in request is running
-  String? _error; // the challenge list could not be loaded at all
-  String? _notice; // something minor failed, the list is still usable
-
-  // Data from the server.
-  List<ChallengeItem> _challenges = const [];
-  List<ChallengeBadge> _badges = const [];
-  UserChallengeProgress? _progress;
-
-  /// The token ([null] for a guest) that [_badges] and [_progress] belong to.
-  /// When the user signs out or switches account, that data is cleared first,
-  /// so a failed request can never leave the previous user's data on screen.
-  String? _dataToken;
-
-  /// Counts loads. When two overlap, only the newest may update the screen.
-  int _latestLoadId = 0;
-
-  String? get _token => AuthSession.token.value;
-  bool get _isLoggedIn => _token != null && _token!.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    // Reload when the user signs in or out (even from another tab).
-    AuthSession.token.addListener(_reload);
-    _reload();
+    _controller.reload();
   }
 
   @override
   void dispose() {
-    AuthSession.token.removeListener(_reload);
+    _controller.dispose();
     if (widget.client == null) _api.client.close();
     _searchController.dispose();
     super.dispose();
   }
 
-  // ---------------------------------------------------------------- loading
-
-  /// Loads challenges, badges and the user's progress.
-  ///
-  /// With [silent] the current content stays visible instead of showing the
-  /// spinner; used after an action so the page does not flash.
-  Future<void> _reload({bool silent = false}) async {
-    if (!mounted) return;
-    final loadId = ++_latestLoadId;
-    final sentToken = _token; // the token this load authenticates with
-    final owner = _isLoggedIn ? sentToken : null;
-    setState(() {
-      if (!silent) _loading = true;
-      _error = null;
-      if (_dataToken != owner) {
-        // Another account (or none) than the one the data was loaded for.
-        _badges = const [];
-        _progress = null;
-        _dataToken = owner;
-      }
-    });
-
-    try {
-      // The challenge list is essential: if it fails, show the error.
-      final challenges = await _api.getChallenges(
-        token: _token,
-        kategori: _category,
-        query: _searchController.text,
-        sort: _sort,
-      );
-      // Badges and progress are extras: if they fail, keep the list anyway.
-      final badges = await _loadBadges();
-      final progress = await _loadProgress();
-
-      // A newer load started meanwhile (e.g. after a sign-out): drop this one.
-      if (!mounted || loadId != _latestLoadId) return;
-      setState(() {
-        _challenges = challenges;
-        _badges = badges.value ?? _badges;
-        _progress = progress.value;
-        _notice = badges.failed || progress.failed
-            ? 'Sebagian data gagal dimuat. Tarik ke bawah untuk memuat ulang.'
-            : null;
-        _loading = false;
-      });
-    } on ApiException catch (error) {
-      if (!mounted || loadId != _latestLoadId) return;
-      if (error.statusCode == 401 &&
-          sentToken != null &&
-          sentToken.isNotEmpty &&
-          sentToken == _token) {
-        // The saved token was revoked. These endpoints are public, but the
-        // server rejects a bad token even so: sign out, which triggers a
-        // fresh load as a guest instead of leaving a dead-end error.
-        await expireSession();
-        return;
-      }
-      setState(() {
-        // After an action the old list is still fine to show.
-        if (silent && _challenges.isNotEmpty) {
-          _notice = error.message;
-        } else {
-          _error = error.message;
-        }
-        _loading = false;
-      });
-    }
-  }
-
-  Future<_Loaded<List<ChallengeBadge>>> _loadBadges() async {
-    try {
-      return _Loaded(await _api.getBadges(token: _token));
-    } on ApiException catch (error) {
-      // An expired token is handled by _reload (sign out), not hidden here.
-      if (error.statusCode == 401 && _isLoggedIn) rethrow;
-      return const _Loaded.failed();
-    }
-  }
-
-  Future<_Loaded<UserChallengeProgress?>> _loadProgress() async {
-    final token = _token;
-    if (token == null || token.isEmpty) return const _Loaded(null);
-    try {
-      return _Loaded(await _api.getProgress(token));
-    } on ApiException catch (error) {
-      if (error.statusCode == 401) {
-        // The saved token expired: sign out. That triggers a fresh load.
-        await expireSession();
-        return const _Loaded(null);
-      }
-      // Keep what we already know about the user's progress.
-      return _Loaded.failed(_progress);
-    }
-  }
-
   // ---------------------------------------------------------------- actions
 
-  /// Runs a server action (join / check-in) and then reloads quietly.
-  Future<void> _runAction(Future<void> Function(String token) action) async {
-    final token = _token;
-    if (token == null || token.isEmpty) {
-      _notify('Silakan masuk di tab Profil terlebih dahulu.');
-      return;
-    }
-    if (_busy) return;
+  Future<void> _join(ChallengeItem item) => runChallengeAction(
+    context,
+    (onMessage) => _controller.join(item, onMessage: onMessage),
+  );
 
-    setState(() => _busy = true);
-    try {
-      await action(token);
-      await _reload(silent: true);
-    } on ApiException catch (error) {
-      if (error.statusCode == 401) await expireSession();
-      _notify(error.message, isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _join(ChallengeItem item) => _runAction((token) async {
-    _notify(await _api.joinChallenge(item.id, token));
-  });
-
-  Future<void> _checkIn(String challengeId) => _runAction((token) async {
-    final result = await _api.checkInChallenge(challengeId, token);
-    _notify(result.fullMessage);
-  });
-
-  void _notify(String message, {bool isError = false}) {
-    if (mounted) showCsSnackBar(context, title: message, isError: isError);
-  }
+  Future<void> _checkIn(String challengeId) => runChallengeAction(
+    context,
+    (onMessage) => _controller.checkIn(challengeId, onMessage: onMessage),
+  );
 
   // ------------------------------------------------------------- navigation
 
-  Future<void> _openDetail(ChallengeItem item) {
+  /// [fromTile] lets the tile's icon fly to the detail page. It is off for the
+  /// active card, because the same challenge also has a tile elsewhere on the
+  /// screen and the icon would fly in from there.
+  Future<void> _openDetail(ChallengeItem item, {bool fromTile = false}) {
     return Navigator.of(context).push<void>(
-      MaterialPageRoute(
+      ChallengePageRoute(
         builder: (_) => ChallengeDetailPage(
           item: item,
-          api: _api,
-          activeProgress: _progress?.active,
-          // The detail page stays open after an action, so keep the list
-          // behind it up to date without a spinner.
-          onChanged: () => _reload(silent: true),
+          controller: _controller,
           onSignIn: widget.onSignIn,
+          heroTag: fromTile ? challengeHeroTag(item.id) : null,
         ),
       ),
     );
@@ -231,11 +92,23 @@ class _ChallengesPageState extends State<ChallengesPage> {
 
   void _openBadges() {
     Navigator.of(context).push<void>(
-      MaterialPageRoute(
+      ChallengePageRoute(
         builder: (_) => ChallengeBadgesPage(
-          badges: _badges,
-          points: _progress?.stats.points ?? 0,
+          badges: _controller.badges,
+          points: _controller.progress?.stats.points ?? 0,
         ),
+      ),
+    );
+  }
+
+  void _openQuickActions(ChallengeItem item, {required bool canJoin}) {
+    unawaited(
+      showChallengeQuickActions(
+        context,
+        item: item,
+        canJoin: canJoin && !_controller.busy,
+        onJoin: () => unawaited(_join(item)),
+        onOpenDetail: () => unawaited(_openDetail(item, fromTile: true)),
       ),
     );
   }
@@ -251,41 +124,15 @@ class _ChallengesPageState extends State<ChallengesPage> {
           bottom: false,
           child: CsPageWidth(
             child: RefreshIndicator(
-              onRefresh: () => _reload(silent: true),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                children: [
-                  ChallengesHeader(onBadges: _openBadges),
-                  const SizedBox(height: 16),
-                  if (_notice != null) ...[
-                    ChallengeNoticeCard(message: _notice!, onRetry: _reload),
-                    const SizedBox(height: 12),
-                  ],
-                  ..._accountSection(),
-                  if (_badges.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    BadgesPreviewCard(badges: _badges, onSeeAll: _openBadges),
-                  ],
-                  const SizedBox(height: 22),
-                  Text('Tantangan tersedia', style: csHeading(20)),
-                  const SizedBox(height: 10),
-                  ChallengeFilterBar(
-                    searchController: _searchController,
-                    category: _category,
-                    sort: _sort,
-                    onSearch: _reload,
-                    onCategoryChanged: (value) {
-                      setState(() => _category = value);
-                      _reload();
-                    },
-                    onSortChanged: (value) {
-                      setState(() => _sort = value);
-                      _reload();
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  ..._catalogue(),
-                ],
+              onRefresh: () => _controller.reload(silent: true),
+              child: ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) => ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                  children: _content(),
+                ),
               ),
             ),
           ),
@@ -294,102 +141,172 @@ class _ChallengesPageState extends State<ChallengesPage> {
     );
   }
 
+  Widget get _notice => ChallengeNoticeCard(
+    message: _controller.notice!,
+    onRetry: _controller.reload,
+  );
+
+  List<Widget> _content() {
+    return [
+      ChallengesHeader(onBadges: _openBadges),
+      const SizedBox(height: 16),
+      if (_controller.notice != null) ...[_notice, const SizedBox(height: 12)],
+      ..._accountSection(),
+      ..._badgesPreview(),
+      const SizedBox(height: 22),
+      ..._catalogueSection(),
+    ];
+  }
+
+  List<Widget> _badgesPreview() {
+    if (_controller.badges.isEmpty) return const [];
+    return [
+      const SizedBox(height: 18),
+      BadgesPreviewCard(badges: _controller.badges, onSeeAll: _openBadges),
+    ];
+  }
+
+  List<Widget> _catalogueSection() {
+    return [
+      const ChallengeSectionHeading('Tantangan tersedia'),
+      const SizedBox(height: 10),
+      ChallengeFilterBar(
+        // Sections above come and go (notice, summary, badges). The key keeps
+        // this widget, its focus and its pending search when they do.
+        key: const ValueKey('challenge-filters'),
+        searchController: _searchController,
+        category: _controller.category,
+        sort: _controller.sort,
+        onSearch: _controller.search,
+        onCategoryChanged: _controller.setCategory,
+        onSortChanged: _controller.setSort,
+      ),
+      const SizedBox(height: 14),
+      _catalogue(),
+    ];
+  }
+
   /// The user's own part: a sign-in banner for guests, otherwise their
   /// stats and active challenge.
   List<Widget> _accountSection() {
-    if (!_isLoggedIn) {
+    if (!_controller.isLoggedIn) {
       return [ChallengeGuestBanner(onSignIn: widget.onSignIn)];
     }
 
-    final progress = _progress;
+    final progress = _controller.progress;
     final active = progress?.active;
     return [
       if (progress != null) ...[
         ChallengeSummaryRow(stats: progress.stats),
         const SizedBox(height: 20),
       ],
-      Row(
-        children: [
-          Expanded(child: Text('Tantangan saya', style: csHeading(20))),
-          const SizedBox(width: 12),
-          Text(
-            active == null ? '0 aktif' : '1 aktif',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: csBrand,
-            ),
-          ),
-        ],
+      ChallengeSectionHeading(
+        'Tantangan saya',
+        trailing: Text(
+          active == null ? '0 aktif' : '1 aktif',
+          style: challengeAccentLabel,
+        ),
       ),
       const SizedBox(height: 10),
-      if (active == null)
-        const ChallengeMessageCard(
-          'Belum ada tantangan aktif. Pilih tantangan di bawah untuk mulai!',
-        )
-      else
-        _activeCard(active),
+      ChallengeStateSwitcher(
+        stateKey: active == null ? 'none' : 'active',
+        child: active == null
+            ? const ChallengeMessageCard(
+                'Belum ada tantangan aktif. Pilih tantangan di bawah untuk mulai!',
+              )
+            : _activeCard(active),
+      ),
     ];
   }
 
   Widget _activeCard(ActiveChallengeProgress active) {
     // The catalogue entry of the active challenge (null if it is filtered out).
-    final item = _challenges
-        .where((c) => c.id == active.challengeId)
-        .firstOrNull;
-    return ActiveChallengeCard(
-      active: active,
-      item: item,
-      streakAtRisk: _progress?.streakAtRisk ?? false,
-      busy: _busy,
-      onCheckIn: () => _checkIn(active.challengeId),
-      onTap: item == null ? null : () => _openDetail(item),
+    final item = _controller.itemById(active.challengeId);
+    return CheckInCelebration(
+      trigger: _controller.celebrations,
+      child: ActiveChallengeCard(
+        active: active,
+        item: item,
+        streakAtRisk: _controller.progress?.streakAtRisk ?? false,
+        busy: _controller.busy,
+        onCheckIn: () => _checkIn(active.challengeId),
+        onTap: item == null ? null : () => _openDetail(item),
+      ),
     );
   }
 
-  /// The challenge list, or a spinner / error / "nothing found" message.
-  List<Widget> _catalogue() {
-    if (_loading) {
-      return const [
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
-    }
-    if (_error != null) {
-      return [ChallengeMessageCard(_error!, onRetry: _reload)];
-    }
-    if (_challenges.isEmpty) {
-      return const [
-        ChallengeMessageCard('Tidak ada tantangan yang sesuai.', center: true),
-      ];
-    }
-
-    // Joining is only possible when signed in and nothing else is active.
-    final canJoin = _isLoggedIn && _progress?.active == null;
-    return [
-      for (final item in _challenges) ...[
-        ChallengeTile(
-          item: item,
-          busy: _busy,
-          canJoin: canJoin,
-          onTap: () => _openDetail(item),
-          onJoin: () => _join(item),
-        ),
-        const SizedBox(height: 12),
-      ],
-    ];
+  /// The challenge list, or a spinner / error / "nothing found" message. The
+  /// parts fade into each other when the state changes.
+  Widget _catalogue() {
+    if (_controller.loading) return _loadingState();
+    final error = _controller.error;
+    if (error != null) return _errorState(error);
+    if (_controller.challenges.isEmpty) return _emptyState();
+    return _challengeList();
   }
-}
 
-/// Result of one optional request: either a [value] or "failed".
-class _Loaded<T> {
-  const _Loaded(this.value) : failed = false;
+  Widget _loadingState() {
+    return const ChallengeStateSwitcher(
+      stateKey: 'loading',
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
 
-  /// A failed request. [value] is the old data to fall back on, if any.
-  const _Loaded.failed([this.value]) : failed = true;
+  Widget _errorState(String error) {
+    return ChallengeStateSwitcher(
+      stateKey: 'error',
+      child: ChallengeMessageCard(error, onRetry: _controller.reload),
+    );
+  }
 
-  final T? value;
-  final bool failed;
+  Widget _emptyState() {
+    return const ChallengeStateSwitcher(
+      stateKey: 'empty',
+      child: ChallengeMessageCard(
+        'Tidak ada tantangan yang sesuai.',
+        center: true,
+      ),
+    );
+  }
+
+  Widget _challengeList() {
+    // Joining is only possible when signed in and nothing else is active.
+    final canJoin =
+        _controller.isLoggedIn && _controller.progress?.active == null;
+    return ChallengeStateSwitcher(
+      stateKey: 'list',
+      child: Column(
+        children: [
+          for (final (index, item) in _controller.challenges.indexed) ...[
+            _listEntry(index, item, canJoin: canJoin),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// One tile, joinable by swiping it to the right.
+  Widget _listEntry(int index, ChallengeItem item, {required bool canJoin}) {
+    return SwipeToJoin(
+      key: ValueKey(item.id),
+      itemId: item.id,
+      enabled: canJoin && !item.isJoined && !_controller.busy,
+      onJoin: () => unawaited(_join(item)),
+      child: FadeSlideIn(
+        index: index,
+        child: ChallengeTile(
+          item: item,
+          busy: _controller.busy,
+          canJoin: canJoin,
+          onTap: () => _openDetail(item, fromTile: true),
+          onJoin: () => unawaited(_join(item)),
+          onLongPress: () => _openQuickActions(item, canJoin: canJoin),
+        ),
+      ),
+    );
+  }
 }

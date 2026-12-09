@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
 import '../models/challenge_models.dart';
+import 'challenge_motion.dart';
 import 'challenge_style.dart';
 
 /// The big card for the challenge the user is doing right now: title,
@@ -40,8 +41,8 @@ class ActiveChallengeCard extends StatelessWidget {
     return CsCard(
       onTap: onTap,
       radius: csHeroRadius,
-      // Sisi lebih lebar dari biasanya supaya isi tidak mentok di sudut kanan
-      // yang sangat melengkung.
+      // Wider sides than usual, so the content keeps clear of the strongly
+      // rounded corners.
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       borderColor: csInk,
       borderWidth: 2,
@@ -62,7 +63,7 @@ class ActiveChallengeCard extends StatelessWidget {
           const SizedBox(height: 14),
           _progressRow(),
           const SizedBox(height: 8),
-          CsProgressBar(percent: active.percent),
+          AnimatedChallengeBar(percent: active.percent),
           const SizedBox(height: 16),
           ChallengeCheckInButton(
             checkedToday: active.checkedToday,
@@ -111,7 +112,7 @@ class ActiveChallengeCard extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text('${active.percent}%', style: csHeading(16)),
+        CountUpText(value: active.percent, suffix: '%', style: csHeading(16)),
       ],
     );
   }
@@ -169,11 +170,54 @@ class ChallengeCheckInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CsPrimaryButton(
-      height: height,
-      icon: checkedToday ? Icons.check_circle : Icons.check,
-      label: checkedToday ? 'Sudah check-in hari ini' : 'Check-in hari ini',
-      onPressed: busy || checkedToday ? null : onPressed,
+    // The two states cross-fade instead of swapping abruptly.
+    return ChallengeStateSwitcher(
+      stateKey: checkedToday,
+      child: CsPrimaryButton(
+        height: height,
+        icon: checkedToday ? Icons.check_circle : Icons.check,
+        label: checkedToday ? 'Sudah check-in hari ini' : 'Check-in hari ini',
+        onPressed: busy || checkedToday ? null : onPressed,
+      ),
+    );
+  }
+}
+
+/// Red outlined "Berhenti" button that sits next to the check-in button.
+/// It is disabled when [onPressed] is null.
+class ChallengeLeaveButton extends StatelessWidget {
+  const ChallengeLeaveButton({
+    super.key,
+    required this.onPressed,
+    this.height = 48,
+  });
+
+  final VoidCallback? onPressed;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // Same 4px as the shadow under the green button, so they line up.
+      padding: const EdgeInsets.only(bottom: 4),
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: csDanger,
+          minimumSize: Size(0, height),
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          side: const BorderSide(color: csDanger, width: 1.5),
+          shape: const RoundedRectangleBorder(
+            borderRadius: challengePillRadius,
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: const Text('Berhenti'),
+      ),
     );
   }
 }

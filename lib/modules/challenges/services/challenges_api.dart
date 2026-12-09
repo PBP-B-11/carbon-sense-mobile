@@ -20,19 +20,22 @@ class ChallengesApi {
   final http.Client client;
 
   static final _baseUrl = Uri.parse(apiBaseUrl);
+  static const _timeout = Duration(seconds: 20);
+  static const _unreadable = ApiException('Respons server tidak dapat dibaca.');
 
   // ----------------------------------------------------------------- reading
 
-  /// All challenges, optionally filtered by [kategori] / [query] and ordered
+  /// All challenges, optionally filtered by [category] / [query] and ordered
   /// by [sort]. Public, so [token] is optional (it only adds `is_joined`).
   Future<List<ChallengeItem>> getChallenges({
     String? token,
-    String kategori = '',
+    String category = '',
     String query = '',
     String sort = '',
   }) async {
     final params = <String, String>{
-      if (kategori.isNotEmpty) 'kategori': kategori,
+      // The server's query key is Indonesian.
+      if (category.isNotEmpty) 'kategori': category,
       if (query.trim().isNotEmpty) 'q': query.trim(),
       if (sort.isNotEmpty) 'sort': sort,
     };
@@ -44,14 +47,7 @@ class ChallengesApi {
       ),
     );
     _ensureSuccess(response, token: token);
-
-    return _parse(
-      () =>
-          _decodeList(response)
-              .whereType<Map<String, dynamic>>()
-              .map(ChallengeItem.fromJson)
-              .toList(),
-    );
+    return _parseList(response, ChallengeItem.fromJson);
   }
 
   /// All badges. With a [token] the earned ones carry an `earned_at` date.
@@ -60,14 +56,7 @@ class ChallengesApi {
       client.get(_uri('challenges/badges/'), headers: _headers(token)),
     );
     _ensureSuccess(response, token: token);
-
-    return _parse(
-      () =>
-          _decodeList(response)
-              .whereType<Map<String, dynamic>>()
-              .map(ChallengeBadge.fromJson)
-              .toList(),
-    );
+    return _parseList(response, ChallengeBadge.fromJson);
   }
 
   /// Stats and the active challenge of the signed-in user.
@@ -76,7 +65,6 @@ class ChallengesApi {
       client.get(_uri('challenges/progress/'), headers: _headers(token)),
     );
     _ensureSuccess(response, token: token);
-
     return _parse(() => UserChallengeProgress.fromJson(_decodeMap(response)));
   }
 
@@ -129,7 +117,7 @@ class ChallengesApi {
   /// [ApiException] with a friendly message.
   Future<http.Response> _send(Future<http.Response> request) async {
     try {
-      return await request.timeout(const Duration(seconds: 20));
+      return await request.timeout(_timeout);
     } on TimeoutException {
       throw const ApiException('Server terlalu lama merespons. Coba lagi.');
     } on Exception {
@@ -183,7 +171,7 @@ class ChallengesApi {
     try {
       return build();
     } on TypeError {
-      throw const ApiException('Respons server tidak dapat dibaca.');
+      throw _unreadable;
     }
   }
 
@@ -192,20 +180,33 @@ class ChallengesApi {
     if (response.statusCode == 204) return {};
     final data = _decode(response);
     if (data is Map<String, dynamic>) return data;
-    throw const ApiException('Respons server tidak dapat dibaca.');
+    throw _unreadable;
   }
 
   List<dynamic> _decodeList(http.Response response) {
     final data = _decode(response);
     if (data is List) return data;
-    throw const ApiException('Respons server tidak dapat dibaca.');
+    throw _unreadable;
   }
+
+  /// A JSON array of objects as models. Entries that are not objects are
+  /// skipped, so one odd entry does not hide the whole list.
+  List<T> _parseList<T>(
+    http.Response response,
+    T Function(Map<String, dynamic>) fromJson,
+  ) => _parse(
+    () =>
+        _decodeList(response)
+            .whereType<Map<String, dynamic>>()
+            .map(fromJson)
+            .toList(),
+  );
 
   dynamic _decode(http.Response response) {
     try {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
-      throw const ApiException('Respons server tidak dapat dibaca.');
+      throw _unreadable;
     }
   }
 }
