@@ -326,11 +326,18 @@ class _ChallengeHero extends StatelessWidget {
                 size: 52,
                 color: csLichen,
               ),
-              CsPill(
-                '+${item.points} poin',
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
+              // Flexible + FittedBox: the pill shrinks instead of overflowing
+              // next to the icon on a narrow screen with large text.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CsPill(
+                    '+${item.points} poin',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -375,12 +382,16 @@ class _HeroFact extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: csLichen),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: csLichen,
+        // Flexible lets a long label wrap on a narrow screen or with large
+        // text instead of overflowing the Wrap that holds it.
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: csLichen,
+            ),
           ),
         ),
       ],

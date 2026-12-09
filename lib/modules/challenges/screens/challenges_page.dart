@@ -296,9 +296,9 @@ class _ChallengesPageState extends State<ChallengesPage> {
         const SizedBox(height: 20),
       ],
       Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('Tantangan saya', style: csHeading(20)),
+          Expanded(child: Text('Tantangan saya', style: csHeading(20))),
+          const SizedBox(width: 12),
           Text(
             active == null ? '0 aktif' : '1 aktif',
             style: const TextStyle(

@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HandshakeException;
 
+import 'package:carbon_sense_mobile/modules/challenges/models/challenge_models.dart';
+import 'package:carbon_sense_mobile/modules/challenges/screens/challenge_badges_page.dart';
 import 'package:carbon_sense_mobile/modules/challenges/screens/challenges_page.dart';
 import 'package:carbon_sense_mobile/modules/challenges/widgets/active_challenge_card.dart';
+import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_progress_card.dart';
 import 'package:carbon_sense_mobile/modules/challenges/widgets/challenge_style.dart';
 import 'package:carbon_sense_mobile/modules/shared/auth_session.dart';
 import 'package:carbon_sense_mobile/modules/shared/cs_theme.dart';
@@ -928,6 +931,113 @@ void main() {
     // The reload ran, so the button now reflects the server state.
     expect(find.text('Sudah check-in hari ini'), findsOneWidget);
   });
+
+  // ---- Layout: narrow screens and large text must not overflow.
+
+  /// The test font draws every letter as a wide square, which exaggerates
+  /// overflows. Load the app's real fonts so layout tests match a phone.
+  Future<void> loadAppFonts() async {
+    for (final family in ['Fraunces', 'Figtree']) {
+      final loader = FontLoader(family)
+        ..addFont(rootBundle.load('assets/fonts/$family.ttf'));
+      await loader.load();
+    }
+  }
+
+  void useScreen(WidgetTester tester, {double width = 390, double scale = 1}) {
+    tester.view.physicalSize = Size(width, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+  }
+
+  testWidgets('Seven day dots fit on a 320dp wide screen', (tester) async {
+    await loadAppFonts();
+    useScreen(tester, width: 320);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: ChallengeProgressCard(
+              active: ActiveChallengeProgress(
+                challengeId: challengeId,
+                title: 'x',
+                doneDays: 3,
+                totalDays: 7,
+                percent: 42,
+                checkedToday: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (var day = 1; day <= 7; day++) {
+      expect(find.text('H$day'), findsOneWidget);
+    }
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('Badges summary wraps at text scale $scale', (tester) async {
+      await loadAppFonts();
+      useScreen(tester, scale: scale);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChallengeBadgesPage(
+            badges: [for (final b in sampleBadges) ChallengeBadge.fromJson(b)],
+            points: 12500,
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('12500 poin'), findsOneWidget);
+    });
+
+    testWidgets('Signed-in page has no overflow at text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, width: 320, scale: scale);
+      await pumpChallenges(
+        tester,
+        activeClient(doneDays: 3, startedAt: '2026-11-29'),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ActiveChallengeCard), findsOneWidget);
+    });
+  }
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('Detail page has no overflow at 320dp, text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFonts();
+      useScreen(tester, width: 320, scale: scale);
+      await pumpChallenges(
+        tester,
+        activeClient(doneDays: 3, startedAt: '2026-11-29'),
+      );
+      await tester.ensureVisible(find.byType(ActiveChallengeCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ActiveChallengeCard));
+      await tester.pumpAndSettle();
+
+      // The progress card sits below the tall hero, so scroll down to it.
+      await tester.scrollUntilVisible(
+        find.byType(ChallengeProgressCard),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ChallengeProgressCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Detail page switches to the guest view after sign-out', (
     tester,

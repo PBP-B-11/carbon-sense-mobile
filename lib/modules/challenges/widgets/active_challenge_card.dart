@@ -99,16 +99,18 @@ class ActiveChallengeCard extends StatelessWidget {
   /// "3 dari 7 hari" on the left, "42%" on the right.
   Widget _progressRow() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          '${active.doneDays} dari ${active.totalDays} hari',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: csInk,
+        Expanded(
+          child: Text(
+            '${active.doneDays} dari ${active.totalDays} hari',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: csInk,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text('${active.percent}%', style: csHeading(16)),
       ],
     );

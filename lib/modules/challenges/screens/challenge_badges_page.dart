@@ -68,12 +68,16 @@ class ChallengeBadgesPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '$earnedCount dari ${badges.length} didapat',
-                style: csHeading(18),
+              // Expanded lets the title wrap instead of overflowing when the
+              // user has a large text size.
+              Expanded(
+                child: Text(
+                  '$earnedCount dari ${badges.length} didapat',
+                  style: csHeading(18),
+                ),
               ),
+              const SizedBox(width: 12),
               Text(
                 '$points poin',
                 style: const TextStyle(
