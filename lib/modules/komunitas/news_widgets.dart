@@ -120,7 +120,9 @@ Future<NewsArticle?> showNewsPicker(BuildContext context, CommunityApi api) =>
       backgroundColor: csSurface,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (context) => SafeArea(child: _NewsPicker(api: api)),
+      builder: (context) => CommunityTheme(
+        child: SafeArea(child: _NewsPicker(api: api)),
+      ),
     );
 
 class _NewsPicker extends StatefulWidget {
