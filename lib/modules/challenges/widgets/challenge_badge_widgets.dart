@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
-import 'challenge_style.dart';
 import '../models/challenge_models.dart';
+import 'challenge_style.dart';
 
 /// Description read out by screen readers. Earned vs. locked is otherwise
 /// only visible through colour and the lock icon.

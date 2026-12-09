@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'community_style.dart';
+import '../../shared/cs_snack_bar.dart';
 
 /// Membuka tautan di luar aplikasi. Bisa diganti saat tes.
 @visibleForTesting
@@ -26,7 +26,7 @@ Future<void> openNews(BuildContext context, String url) async {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: communitySnackText('Berita tidak bisa dibuka.')),
+        csSnackBar(title: 'Berita tidak bisa dibuka.', isError: true),
       );
   }
 }

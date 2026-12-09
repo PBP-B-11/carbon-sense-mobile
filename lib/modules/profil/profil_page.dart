@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../shared/auth_session.dart';
+import '../shared/cs_snack_bar.dart';
 import '../shared/cs_theme.dart';
 import 'auth_welcome_page.dart';
 import 'profile_api.dart';
@@ -60,18 +61,15 @@ class _ProfilPageState extends State<ProfilPage> {
     } on ProfileApiException catch (error) {
       if (!mounted) return;
       if (error.statusCode == 401) await _clearSession();
-      _notify(error.message);
+      _notify(error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _notify(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-    }
+  void _notify(String message, {bool isError = false, bool isInfo = false}) {
+    if (!mounted) return;
+    showCsSnackBar(context, title: message, isError: isError, isInfo: isInfo);
   }
 
   Future<void> _login() async {
@@ -163,7 +161,7 @@ class _ProfilPageState extends State<ProfilPage> {
     final profileChanged =
         email != (_profile?['email'] ?? '') || bio != (_profile?['bio'] ?? '');
     if (!profileChanged && city == null && newPassword.isEmpty) {
-      _notify('Belum ada perubahan.');
+      _notify('Belum ada perubahan.', isInfo: true);
       return (close: false, savedCity: null);
     }
 
@@ -183,7 +181,7 @@ class _ProfilPageState extends State<ProfilPage> {
         return (close: false, savedCity: null);
       }
       if (credentials[1] != newPassword) {
-        _notify('Ulangan kata sandi baru belum cocok.');
+        _notify('Ulangan kata sandi baru belum cocok.', isError: true);
         return (close: false, savedCity: null);
       }
     }

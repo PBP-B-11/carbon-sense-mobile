@@ -41,6 +41,9 @@ class CommunityTheme extends StatelessWidget {
   }
 }
 
-/// Isi snackbar. Warnanya terang karena latar snackbar gelap.
+/// Isi snackbar lama. Tidak dipakai lagi: semua modul memakai `showCsSnackBar`
+/// (shared/cs_snack_bar.dart). Dipertahankan agar kode di branch lain yang
+/// masih memanggilnya tetap bisa dikompilasi.
+@Deprecated('Gunakan showCsSnackBar dari shared/cs_snack_bar.dart.')
 Widget communitySnackText(String message) =>
     Text(message, style: communityText(14, color: csSurface));

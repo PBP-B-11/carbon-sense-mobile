@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
-import 'challenge_style.dart';
 import '../models/challenge_models.dart';
+import 'challenge_style.dart';
 
 /// One row of the "Tantangan tersedia" list. Tapping opens the detail page;
 /// the "Ikuti" button joins right away.

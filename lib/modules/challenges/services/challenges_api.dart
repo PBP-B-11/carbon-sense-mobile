@@ -50,9 +50,13 @@ class ChallengesApi {
     );
     _ensureSuccess(response, token: token);
 
-    return _decodeList(response)
-        .map((item) => ChallengeItem.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return _parse(
+      () =>
+          _decodeList(response)
+              .whereType<Map<String, dynamic>>()
+              .map(ChallengeItem.fromJson)
+              .toList(),
+    );
   }
 
   /// All badges. With a [token] the earned ones carry an `earned_at` date.
@@ -62,9 +66,13 @@ class ChallengesApi {
     );
     _ensureSuccess(response, token: token);
 
-    return _decodeList(response)
-        .map((item) => ChallengeBadge.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return _parse(
+      () =>
+          _decodeList(response)
+              .whereType<Map<String, dynamic>>()
+              .map(ChallengeBadge.fromJson)
+              .toList(),
+    );
   }
 
   /// Stats and the active challenge of the signed-in user.
@@ -74,7 +82,7 @@ class ChallengesApi {
     );
     _ensureSuccess(response, token: token);
 
-    return UserChallengeProgress.fromJson(_decodeMap(response));
+    return _parse(() => UserChallengeProgress.fromJson(_decodeMap(response)));
   }
 
   // ----------------------------------------------------------------- actions
@@ -88,7 +96,7 @@ class ChallengesApi {
   /// Records today's check-in.
   Future<CheckInResult> checkInChallenge(String id, String token) async {
     final body = await _post('challenges/$id/checkin/', token);
-    return CheckInResult.fromJson(body);
+    return _parse(() => CheckInResult.fromJson(body));
   }
 
   /// Leaves a challenge. Returns the message to show the user.
@@ -162,6 +170,16 @@ class ChallengesApi {
       // Not JSON: fall through to the generic message.
     }
     return 'Permintaan gagal. Coba lagi.';
+  }
+
+  /// Runs [build] and turns a wrong JSON shape (e.g. a number where text was
+  /// expected) into an [ApiException] instead of an unexpected crash.
+  T _parse<T>(T Function() build) {
+    try {
+      return build();
+    } on TypeError {
+      throw const ApiException('Respons server tidak dapat dibaca.');
+    }
   }
 
   /// A 204 response has no body, so it counts as an empty object.

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
-import 'challenge_style.dart';
 import '../models/challenge_models.dart';
+import 'challenge_style.dart';
 
 /// The big card for the challenge the user is doing right now: title,
 /// progress and the daily check-in button. Tapping it opens the detail page.
@@ -13,7 +13,7 @@ class ActiveChallengeCard extends StatelessWidget {
     required this.streakAtRisk,
     required this.busy,
     required this.onCheckIn,
-    required this.onTap,
+    this.onTap,
     this.item,
   });
 
@@ -30,7 +30,9 @@ class ActiveChallengeCard extends StatelessWidget {
   final bool busy;
 
   final VoidCallback onCheckIn;
-  final VoidCallback onTap;
+
+  /// Opens the detail page. The card is not tappable when this is null.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +40,9 @@ class ActiveChallengeCard extends StatelessWidget {
     return CsCard(
       onTap: onTap,
       radius: csHeroRadius,
+      // Sisi lebih lebar dari biasanya supaya isi tidak mentok di sudut kanan
+      // yang sangat melengkung.
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       borderColor: csInk,
       borderWidth: 2,
       child: Column(

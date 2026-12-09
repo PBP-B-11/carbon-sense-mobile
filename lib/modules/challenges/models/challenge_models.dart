@@ -1,34 +1,33 @@
+// Data classes for the Eco-Challenges API. Each one has a `fromJson` factory
+// that turns the server's JSON into an object. Only the fields the app shows
+// are kept; the server sends a few more that are ignored.
+
+/// One challenge in the catalogue.
 class ChallengeItem {
   const ChallengeItem({
     required this.id,
     required this.title,
     required this.description,
-    required this.category,
-    required this.categoryDisplay,
     required this.durationDays,
     required this.points,
     required this.estimatedSavingKg,
     required this.badge,
     required this.icon,
-    required this.tone,
     required this.participants,
     required this.isJoined,
   });
 
   factory ChallengeItem.fromJson(Map<String, dynamic> json) {
     return ChallengeItem(
-      id: json['id'] as String,
+      id: json['id']?.toString() ?? '',
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      category: json['category'] as String? ?? '',
-      categoryDisplay: json['category_display'] as String? ?? '',
       durationDays: (json['duration_days'] as num?)?.toInt() ?? 0,
       points: (json['points'] as num?)?.toInt() ?? 0,
       estimatedSavingKg:
           (json['estimated_saving_kg'] as num?)?.toDouble() ?? 0.0,
       badge: json['badge'] as String?,
       icon: json['icon'] as String? ?? '',
-      tone: json['tone'] as String? ?? 'amber',
       participants: (json['participants'] as num?)?.toInt() ?? 0,
       isJoined: json['is_joined'] as bool? ?? false,
     );
@@ -37,53 +36,42 @@ class ChallengeItem {
   final String id;
   final String title;
   final String description;
-  final String category;
-  final String categoryDisplay;
   final int durationDays;
   final int points;
   final double estimatedSavingKg;
+
+  /// Name of the badge earned by finishing the challenge (null if none).
   final String? badge;
+
+  /// Icon name from the server, see `challengeIconData`.
   final String icon;
-  final String tone;
+
   final int participants;
   final bool isJoined;
 }
 
+/// Totals shown at the top of the page.
 class ChallengeStats {
-  const ChallengeStats({
-    required this.points,
-    required this.streak,
-    required this.joined,
-    required this.completed,
-    required this.badges,
-    required this.totalBadges,
-  });
+  const ChallengeStats({required this.points, required this.streak});
 
   factory ChallengeStats.fromJson(Map<String, dynamic> json) {
     return ChallengeStats(
       points: (json['poin'] as num?)?.toInt() ?? 0,
       streak: (json['streak'] as num?)?.toInt() ?? 0,
-      joined: (json['diikuti'] as num?)?.toInt() ?? 0,
-      completed: (json['selesai'] as num?)?.toInt() ?? 0,
-      badges: (json['lencana'] as num?)?.toInt() ?? 0,
-      totalBadges: (json['total_lencana'] as num?)?.toInt() ?? 0,
     );
   }
 
   final int points;
+
+  /// Days in a row with a check-in.
   final int streak;
-  final int joined;
-  final int completed;
-  final int badges;
-  final int totalBadges;
 }
 
+/// The challenge the user is doing right now.
 class ActiveChallengeProgress {
   const ActiveChallengeProgress({
-    required this.participationId,
     required this.challengeId,
     required this.title,
-    required this.startedAt,
     required this.doneDays,
     required this.totalDays,
     required this.percent,
@@ -92,10 +80,8 @@ class ActiveChallengeProgress {
 
   factory ActiveChallengeProgress.fromJson(Map<String, dynamic> json) {
     return ActiveChallengeProgress(
-      participationId: json['participation_id']?.toString() ?? '',
       challengeId: json['challenge_id']?.toString() ?? '',
       title: json['title'] as String? ?? '',
-      startedAt: json['started_at']?.toString() ?? '',
       doneDays: (json['done_days'] as num?)?.toInt() ?? 0,
       totalDays: (json['total_days'] as num?)?.toInt() ?? 0,
       percent: (json['percent'] as num?)?.toInt() ?? 0,
@@ -103,16 +89,17 @@ class ActiveChallengeProgress {
     );
   }
 
-  final String participationId;
   final String challengeId;
   final String title;
-  final String startedAt;
+
+  /// Number of check-ins so far (not calendar days).
   final int doneDays;
   final int totalDays;
   final int percent;
   final bool checkedToday;
 }
 
+/// Everything about the signed-in user: totals plus the active challenge.
 class UserChallengeProgress {
   const UserChallengeProgress({
     required this.stats,
@@ -121,98 +108,84 @@ class UserChallengeProgress {
   });
 
   factory UserChallengeProgress.fromJson(Map<String, dynamic> json) {
-    final activeRaw = json['active'];
+    final activeJson = json['active'];
     return UserChallengeProgress(
       stats: ChallengeStats.fromJson(
         (json['stats'] as Map<String, dynamic>?) ?? const {},
       ),
       streakAtRisk: json['streak_at_risk'] as bool? ?? false,
-      active: activeRaw is Map<String, dynamic>
-          ? ActiveChallengeProgress.fromJson(activeRaw)
+      active: activeJson is Map<String, dynamic>
+          ? ActiveChallengeProgress.fromJson(activeJson)
           : null,
     );
   }
 
   final ChallengeStats stats;
+
+  /// True when today's check-in is needed to keep the streak alive.
   final bool streakAtRisk;
+
+  /// Null when the user has no active challenge.
   final ActiveChallengeProgress? active;
 }
 
+/// A badge the user can earn.
 class ChallengeBadge {
   const ChallengeBadge({
-    required this.id,
     required this.name,
     required this.requirement,
     required this.icon,
-    required this.tone,
     required this.earnedAt,
   });
 
   factory ChallengeBadge.fromJson(Map<String, dynamic> json) {
     return ChallengeBadge(
-      id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? '',
       requirement: json['requirement'] as String? ?? '',
       icon: json['icon'] as String? ?? '',
-      tone: json['tone'] as String? ?? 'moss',
       earnedAt: json['earned_at']?.toString(),
     );
   }
 
-  final String id;
   final String name;
+
+  /// How to earn it, e.g. "Check-in 7 hari berturut-turut".
   final String requirement;
   final String icon;
-  final String tone;
+
+  /// When the user earned it; null while it is still locked.
   final String? earnedAt;
 
   bool get isEarned => earnedAt != null && earnedAt!.isNotEmpty;
 }
 
+/// Server reply to a check-in.
 class CheckInResult {
   const CheckInResult({
     required this.message,
-    required this.completed,
-    required this.doneDays,
-    required this.totalDays,
-    required this.percent,
     required this.badgeEarned,
     required this.streakBadges,
-    required this.pointsEarned,
-    required this.totalPoints,
-    required this.streak,
   });
 
   factory CheckInResult.fromJson(Map<String, dynamic> json) {
     final data = (json['data'] as Map<String, dynamic>?) ?? const {};
-    final streakRaw = data['streak_badges'];
+    final streakBadges = data['streak_badges'];
     return CheckInResult(
       message: json['message'] as String? ?? 'Check-in berhasil.',
-      completed:
-          (json['completed'] as bool?) ?? (data['completed'] as bool? ?? false),
-      doneDays: (data['done_days'] as num?)?.toInt() ?? 0,
-      totalDays: (data['total_days'] as num?)?.toInt() ?? 0,
-      percent: (data['percent'] as num?)?.toInt() ?? 0,
       badgeEarned: data['badge_earned'] as String?,
-      streakBadges: streakRaw is List
-          ? streakRaw.whereType<String>().toList()
+      streakBadges: streakBadges is List
+          ? streakBadges.whereType<String>().toList()
           : const [],
-      pointsEarned: (data['points_earned'] as num?)?.toInt() ?? 0,
-      totalPoints: (data['total_points'] as num?)?.toInt() ?? 0,
-      streak: (data['streak'] as num?)?.toInt() ?? 0,
     );
   }
 
   final String message;
-  final bool completed;
-  final int doneDays;
-  final int totalDays;
-  final int percent;
+
+  /// Badge unlocked by finishing the challenge (null if none).
   final String? badgeEarned;
+
+  /// Badges unlocked by the streak (e.g. "Hijau 7 hari").
   final List<String> streakBadges;
-  final int pointsEarned;
-  final int totalPoints;
-  final int streak;
 
   /// Message to show the user, including any newly earned badges.
   String get fullMessage {

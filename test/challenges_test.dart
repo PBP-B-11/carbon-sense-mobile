@@ -82,6 +82,61 @@ void main() {
     },
   ];
 
+  const challengeId = '11111111-1111-1111-1111-111111111111';
+
+  /// Progress JSON of a user doing the first sample challenge, or of a user
+  /// with no active challenge when [joined] is false.
+  Map<String, dynamic> progressJson({
+    int doneDays = 1,
+    bool checkedToday = false,
+    bool joined = true,
+    String startedAt = '2026-11-29',
+  }) => {
+    'stats': {'poin': 120, 'streak': doneDays},
+    'streak_at_risk': false,
+    'active': joined
+        ? {
+            'challenge_id': challengeId,
+            'title': 'Pekan Tanpa Kendaraan Pribadi',
+            'started_at': startedAt,
+            'done_days': doneDays,
+            'total_days': 7,
+            'percent': (doneDays * 100) ~/ 7,
+            'checked_today': checkedToday,
+          }
+        : null,
+  };
+
+  /// A signed-out server: public challenges and badges only.
+  MockClient guestClient({int badgesStatus = 200}) =>
+      MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/challenges/':
+            return jsonResponse(sampleChallenges);
+          case '/api/v1/challenges/badges/':
+            return badgesStatus == 200
+                ? jsonResponse(sampleBadges)
+                : jsonResponse({'error': 'boom'}, badgesStatus);
+        }
+        return jsonResponse({'error': 'not found'}, 404);
+      });
+
+  /// Shows the page for a guest and waits for the first load.
+  Future<void> pumpGuest(
+    WidgetTester tester,
+    MockClient client, {
+    VoidCallback? onSignIn,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChallengesPage(client: client, onSignIn: onSignIn),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'Guest can view challenges, open C3 badges, and filter category',
     (tester) async {
@@ -161,29 +216,13 @@ void main() {
           return jsonResponse(sampleBadges);
         }
         if (path == '/api/v1/challenges/progress/') {
-          return jsonResponse({
-            'stats': {
-              'poin': 120,
-              'streak': doneDays,
-              'diikuti': joined ? 1 : 0,
-              'selesai': 2,
-              'lencana': 1,
-              'total_lencana': 8,
-            },
-            'streak_at_risk': false,
-            'active': joined
-                ? {
-                    'participation_id': 'part-1',
-                    'challenge_id': '11111111-1111-1111-1111-111111111111',
-                    'title': 'Pekan Tanpa Kendaraan Pribadi',
-                    'started_at': '2026-11-29',
-                    'done_days': doneDays,
-                    'total_days': 7,
-                    'percent': (doneDays * 100) ~/ 7,
-                    'checked_today': checkedToday,
-                  }
-                : null,
-          });
+          return jsonResponse(
+            progressJson(
+              doneDays: doneDays,
+              checkedToday: checkedToday,
+              joined: joined,
+            ),
+          );
         }
         if (path ==
             '/api/v1/challenges/11111111-1111-1111-1111-111111111111/join/') {
@@ -299,7 +338,6 @@ void main() {
   );
 
   // ---- Helpers for an authenticated user who already has an active challenge.
-  const challengeId = '11111111-1111-1111-1111-111111111111';
 
   MockClient activeClient({
     required int doneDays,
@@ -318,27 +356,13 @@ void main() {
         return jsonResponse(sampleBadges);
       }
       if (path == '/api/v1/challenges/progress/') {
-        return jsonResponse({
-          'stats': {
-            'poin': 120,
-            'streak': doneDays,
-            'diikuti': 1,
-            'selesai': 0,
-            'lencana': 1,
-            'total_lencana': 8,
-          },
-          'streak_at_risk': false,
-          'active': {
-            'participation_id': 'part-1',
-            'challenge_id': challengeId,
-            'title': 'Pekan Tanpa Kendaraan Pribadi',
-            'started_at': startedAt,
-            'done_days': doneDays,
-            'total_days': 7,
-            'percent': (doneDays * 100) ~/ 7,
-            'checked_today': checkedToday,
-          },
-        });
+        return jsonResponse(
+          progressJson(
+            doneDays: doneDays,
+            checkedToday: checkedToday,
+            startedAt: startedAt,
+          ),
+        );
       }
       if (path == '/api/v1/challenges/$challengeId/checkin/' &&
           onCheckIn != null) {
@@ -482,21 +506,7 @@ void main() {
   testWidgets('Failed badges request does not hide the challenge list', (
     tester,
   ) async {
-    final client = MockClient((request) async {
-      switch (request.url.path) {
-        case '/api/v1/challenges/':
-          return jsonResponse(sampleChallenges);
-        case '/api/v1/challenges/badges/':
-          return jsonResponse({'error': 'boom'}, 500);
-      }
-      return jsonResponse({'error': 'not found'}, 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: ChallengesPage(client: client)),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpGuest(tester, guestClient(badgesStatus: 500));
 
     expect(
       find.text(
@@ -564,27 +574,9 @@ void main() {
         progressCalls++;
         // Hold the reload that follows the check-in.
         if (checkedIn) await release.future;
-        return jsonResponse({
-          'stats': {
-            'poin': 120,
-            'streak': 1,
-            'diikuti': 1,
-            'selesai': 0,
-            'lencana': 1,
-            'total_lencana': 8,
-          },
-          'streak_at_risk': false,
-          'active': {
-            'participation_id': 'part-1',
-            'challenge_id': challengeId,
-            'title': 'Pekan Tanpa Kendaraan Pribadi',
-            'started_at': '2026-11-29',
-            'done_days': checkedIn ? 2 : 1,
-            'total_days': 7,
-            'percent': checkedIn ? 28 : 14,
-            'checked_today': checkedIn,
-          },
-        });
+        return jsonResponse(
+          progressJson(doneDays: checkedIn ? 2 : 1, checkedToday: checkedIn),
+        );
       }
       if (path == '/api/v1/challenges/$challengeId/checkin/') {
         checkedIn = true;
@@ -646,27 +638,9 @@ void main() {
         return jsonResponse(sampleBadges);
       }
       if (path == '/api/v1/challenges/progress/') {
-        return jsonResponse({
-          'stats': {
-            'poin': 120,
-            'streak': 1,
-            'diikuti': 1,
-            'selesai': 0,
-            'lencana': 1,
-            'total_lencana': 8,
-          },
-          'streak_at_risk': false,
-          'active': {
-            'participation_id': 'part-1',
-            'challenge_id': challengeId,
-            'title': 'Pekan Tanpa Kendaraan Pribadi',
-            'started_at': '2026-11-29',
-            'done_days': checkedIn ? 2 : 1,
-            'total_days': 7,
-            'percent': checkedIn ? 28 : 14,
-            'checked_today': checkedIn,
-          },
-        });
+        return jsonResponse(
+          progressJson(doneDays: checkedIn ? 2 : 1, checkedToday: checkedIn),
+        );
       }
       if (path == '/api/v1/challenges/$challengeId/checkin/') {
         checkedIn = true;
@@ -708,21 +682,7 @@ void main() {
   });
 
   testWidgets('Search clear button follows the typed text', (tester) async {
-    final client = MockClient((request) async {
-      if (request.url.path == '/api/v1/challenges/') {
-        return jsonResponse(sampleChallenges);
-      }
-      if (request.url.path == '/api/v1/challenges/badges/') {
-        return jsonResponse(sampleBadges);
-      }
-      return jsonResponse({'error': 'not found'}, 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: ChallengesPage(client: client)),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpGuest(tester, guestClient());
 
     final field = find.byType(TextField);
     await tester.scrollUntilVisible(
@@ -744,21 +704,7 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    final client = MockClient((request) async {
-      if (request.url.path == '/api/v1/challenges/') {
-        return jsonResponse(sampleChallenges);
-      }
-      if (request.url.path == '/api/v1/challenges/badges/') {
-        return jsonResponse(sampleBadges);
-      }
-      return jsonResponse({'error': 'not found'}, 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: ChallengesPage(client: client)),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpGuest(tester, guestClient());
 
     expect(
       find.bySemanticsLabel(RegExp('Komuter Hijau, sudah didapat')),
@@ -773,26 +719,53 @@ void main() {
 
   testWidgets('Guest banner offers a direct sign-in', (tester) async {
     var signInTaps = 0;
-    final client = MockClient((request) async {
-      if (request.url.path == '/api/v1/challenges/') {
-        return jsonResponse(sampleChallenges);
-      }
-      if (request.url.path == '/api/v1/challenges/badges/') {
-        return jsonResponse(sampleBadges);
-      }
-      return jsonResponse({'error': 'not found'}, 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ChallengesPage(client: client, onSignIn: () => signInTaps++),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpGuest(tester, guestClient(), onSignIn: () => signInTaps++);
 
     await tester.tap(find.widgetWithText(CsPrimaryButton, 'Masuk'));
     expect(signInTaps, 1);
+  });
+
+  testWidgets('Malformed server data shows an error instead of hanging', (
+    tester,
+  ) async {
+    // Entries that are not objects are skipped, so the good one still shows.
+    var body = <Object>['junk', sampleChallenges[0]];
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/challenges/') return jsonResponse(body);
+      return jsonResponse(sampleBadges);
+    });
+    await pumpGuest(tester, client);
+    expect(find.text('Pekan Tanpa Kendaraan Pribadi'), findsOneWidget);
+
+    // A field of the wrong type is reported, not thrown as a crash.
+    body = [
+      {'id': 'x', 'title': 5},
+    ];
+    await tester.pumpWidget(const SizedBox());
+    await pumpGuest(tester, client);
+    expect(find.text('Respons server tidak dapat dibaca.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('Detail page switches to the guest view after sign-out', (
+    tester,
+  ) async {
+    await pumpChallenges(
+      tester,
+      activeClient(doneDays: 1, startedAt: '2026-11-29'),
+    );
+    await tester.ensureVisible(find.byType(ActiveChallengeCard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ActiveChallengeCard));
+    await tester.pumpAndSettle();
+    expect(find.text('Check-in hari ini'), findsOneWidget);
+
+    AuthSession.token.value = null;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check-in hari ini'), findsNothing);
+    expect(find.text('Mulai tantangan ini'), findsNothing);
+    expect(find.text('Masuk untuk mengikuti tantangan ini.'), findsOneWidget);
   });
 
   test('Challenge icons from the server map to dedicated icons', () {

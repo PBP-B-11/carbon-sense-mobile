@@ -66,13 +66,11 @@ class ChallengeMessageCard extends StatelessWidget {
   const ChallengeMessageCard(
     this.message, {
     super.key,
-    this.retryLabel,
     this.onRetry,
     this.center = false,
   });
 
   final String message;
-  final String? retryLabel;
   final VoidCallback? onRetry;
   final bool center;
 
@@ -89,7 +87,7 @@ class ChallengeMessageCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 OutlinedButton(
                   onPressed: onRetry,
-                  child: Text(retryLabel ?? 'Coba lagi'),
+                  child: const Text('Coba lagi'),
                 ),
               ],
             ),

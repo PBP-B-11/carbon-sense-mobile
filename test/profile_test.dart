@@ -212,6 +212,10 @@ void main() {
     expect(find.text('Naik kereta setiap hari.'), findsOneWidget);
     expect(find.text('Cuaca dan udara di Jakarta'), findsOneWidget);
 
+    // Snackbar melayang menutupi dasar layar sampai hilang sendiri.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
     final delete = find.widgetWithText(ListTile, 'Hapus akun');
     await show(delete);
     await tester.tap(delete);

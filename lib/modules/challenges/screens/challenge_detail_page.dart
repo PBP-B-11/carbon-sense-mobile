@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api_client.dart' show ApiException;
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
+import '../models/challenge_models.dart';
+import '../services/challenges_api.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_dialogs.dart';
 import '../widgets/challenge_progress_card.dart';
 import '../widgets/challenge_style.dart';
-import '../services/challenges_api.dart';
-import '../models/challenge_models.dart';
 
 /// Detail screen of one challenge. From here the user can join, check in or
 /// leave. The page stays open after each action and updates itself.
@@ -45,6 +46,26 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   // Copied into the state because it changes after join / leave.
   late ActiveChallengeProgress? _active = widget.activeProgress;
 
+  @override
+  void initState() {
+    super.initState();
+    // If the session ends (e.g. the token expired), show the guest view.
+    AuthSession.token.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    AuthSession.token.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (!_isLoggedIn) _active = null;
+    });
+  }
+
   String? get _token => AuthSession.token.value;
   bool get _isLoggedIn => _token != null && _token!.isNotEmpty;
 
@@ -61,9 +82,10 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
   Future<void> _runAction(Future<String> Function(String token) action) async {
     final token = _token;
     if (token == null || token.isEmpty) {
-      showChallengeSnackBar(
+      showCsSnackBar(
         context,
-        'Silakan masuk di tab Profil terlebih dahulu.',
+        title: 'Silakan masuk di tab Profil terlebih dahulu.',
+        isInfo: true,
       );
       return;
     }
@@ -73,12 +95,14 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
     try {
       final message = await action(token);
       if (!mounted) return;
-      showChallengeSnackBar(context, message);
+      showCsSnackBar(context, title: message);
       await _refreshProgress(token);
     } on ApiException catch (error) {
       // 401 = the saved token expired, so sign the user out.
       if (error.statusCode == 401) await AuthSession.set(null);
-      if (mounted) showChallengeSnackBar(context, error.message);
+      if (mounted) {
+        showCsSnackBar(context, title: error.message, isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -123,7 +147,9 @@ class _ChallengeDetailPageState extends State<ChallengeDetailPage> {
             'Ikut tantangan "${item.title}" (+${item.points} poin) di Carbon Sense!',
       ),
     );
-    if (mounted) showChallengeSnackBar(context, 'Ajakan disalin ke clipboard.');
+    if (mounted) {
+      showCsSnackBar(context, title: 'Ajakan disalin ke clipboard.');
+    }
   }
 
   void _signIn() {

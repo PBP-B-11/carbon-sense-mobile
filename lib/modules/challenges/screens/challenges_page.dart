@@ -3,18 +3,18 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/api_client.dart' show ApiException;
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
+import '../models/challenge_models.dart';
+import '../services/challenges_api.dart';
 import '../widgets/active_challenge_card.dart';
 import '../widgets/challenge_badge_widgets.dart';
-import 'challenge_badges_page.dart';
-import 'challenge_detail_page.dart';
-import '../widgets/challenge_dialogs.dart';
 import '../widgets/challenge_filters.dart';
 import '../widgets/challenge_summary.dart';
 import '../widgets/challenge_tile.dart';
-import '../services/challenges_api.dart';
-import '../models/challenge_models.dart';
 import '../widgets/challenges_sections.dart';
+import 'challenge_badges_page.dart';
+import 'challenge_detail_page.dart';
 
 /// Main screen of the Eco-Challenges module.
 ///
@@ -166,7 +166,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       await _reload(silent: true);
     } on ApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
-      _notify(error.message);
+      _notify(error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -181,8 +181,8 @@ class _ChallengesPageState extends State<ChallengesPage> {
     _notify(result.fullMessage);
   });
 
-  void _notify(String message) {
-    if (mounted) showChallengeSnackBar(context, message);
+  void _notify(String message, {bool isError = false}) {
+    if (mounted) showCsSnackBar(context, title: message, isError: isError);
   }
 
   // ------------------------------------------------------------- navigation
@@ -317,7 +317,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       streakAtRisk: _progress?.streakAtRisk ?? false,
       busy: _busy,
       onCheckIn: () => _checkIn(active.challengeId),
-      onTap: item == null ? () {} : () => _openDetail(item),
+      onTap: item == null ? null : () => _openDetail(item),
     );
   }
 
@@ -332,13 +332,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
       ];
     }
     if (_error != null) {
-      return [
-        ChallengeMessageCard(
-          _error!,
-          retryLabel: 'Coba lagi',
-          onRetry: _reload,
-        ),
-      ];
+      return [ChallengeMessageCard(_error!, onRetry: _reload)];
     }
     if (_challenges.isEmpty) {
       return const [

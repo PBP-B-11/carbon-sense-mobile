@@ -7,6 +7,7 @@ import '../widgets/post_card.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../services/community_api.dart';
 import '../models/community_models.dart';
@@ -40,6 +41,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
+  // Untuk mengukur tinggi kolom ketik saat mengangkat snackbar.
+  final _inputBarKey = GlobalKey();
   late CommunityPost _post = widget.post;
 
   /// Urutan dari server: terbaru dulu. Ditampilkan terbalik.
@@ -163,7 +166,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
     _liking = false;
     if (error == null || !mounted) return;
-    _notify(error.message);
+    _notify(error.message, isError: true);
     if (error.statusCode == 401) await AuthSession.set(null);
   }
 
@@ -202,6 +205,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           _sending = false;
         });
         _update(_post.copyWith(commentCount: _post.commentCount + 1));
+        _notify('Komentar terkirim.');
       } else {
         setState(() {
           _comments = [
@@ -210,6 +214,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           _sending = false;
         });
         _stopEditing();
+        _notify('Komentar diperbarui.');
       }
     } on CommunityApiException catch (error) {
       if (error.statusCode == 401) await AuthSession.set(null);
@@ -217,7 +222,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       setState(() => _sending = false);
       if (editing != null && error.statusCode == 404) {
         _remove(editing);
-        _notify('Komentar sudah tidak ada.');
+        _notify('Komentar sudah tidak ada.', isError: true);
       } else {
         setState(() => _sendError = error.message);
       }
@@ -272,7 +277,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         if (error.statusCode == 401) await AuthSession.set(null);
         if (!mounted) return;
         setState(() {});
-        _notify(error.message);
+        _notify(error.message, isError: true);
         return;
       }
     }
@@ -292,10 +297,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
     _update(_post.copyWith(commentCount: _post.commentCount - 1));
   }
 
-  void _notify(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: communitySnackText(message)));
+  void _notify(String message, {bool isError = false}) {
+    showCsSnackBar(
+      context,
+      title: message,
+      isError: isError,
+      // Kolom ketik komentar ada di dasar body, jadi snackbar diangkat di
+      // atasnya. Tingginya diukur karena berubah saat mengedit atau sebagai tamu.
+      bottomOffset: _inputBarKey.currentContext?.size?.height ?? 0,
+    );
   }
 
   @override
@@ -377,6 +387,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   Widget _inputBar(bool signedIn) {
     final canSend = !_sending && _input.text.trim().isNotEmpty;
     return Container(
+      key: _inputBarKey,
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       decoration: const BoxDecoration(

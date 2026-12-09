@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/api_client.dart';
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/activity.dart';
 import '../models/activity_type.dart';
@@ -168,7 +169,7 @@ class _TrackerPageState extends State<TrackerPage> {
     try {
       await _api.delete(activity.id);
     } on ApiException catch (error) {
-      if (mounted) _showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted) _showError(error.message);
       return;
     }
     if (!mounted) return;
@@ -191,7 +192,7 @@ class _TrackerPageState extends State<TrackerPage> {
       await request;
       if (mounted) unawaited(_load());
     } on ApiException catch (error) {
-      if (mounted) _showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted) _showError(error.message);
     }
   }
 
@@ -205,6 +206,9 @@ class _TrackerPageState extends State<TrackerPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(snackBar);
   }
+
+  void _showError(String message) =>
+      _showSnackBar(csSnackBar(title: message, isError: true));
 
   // ---- Tampilan ------------------------------------------------------------
 

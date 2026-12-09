@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api_client.dart';
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../models/activity.dart';
 import '../models/activity_type.dart';
@@ -215,7 +216,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
       _restore(activity, index);
       if (mounted && error.statusCode != 401) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Gagal menghapus. ${error.message}')),
+          csSnackBar(title: 'Gagal menghapus. ${error.message}', isError: true),
         );
       }
     }

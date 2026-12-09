@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/cs_snack_bar.dart';
 import '../shared/cs_theme.dart';
 import 'profile_api.dart';
 import 'profile_auth_style.dart';
@@ -269,11 +270,11 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
 
   void _showPasswordHelp() {
     // shortcut: show availability until the backend supports password recovery.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Pemulihan kata sandi belum tersedia.')),
-      );
+    showCsSnackBar(
+      context,
+      title: 'Pemulihan kata sandi belum tersedia.',
+      isInfo: true,
+    );
   }
 
   List<Widget> _fields() => [

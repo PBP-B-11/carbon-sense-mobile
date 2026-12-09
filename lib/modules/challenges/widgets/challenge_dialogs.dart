@@ -2,13 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../shared/cs_theme.dart';
 
-/// Shows [message] in a snack bar at the bottom, replacing any older one.
-void showChallengeSnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
-}
-
 /// Asks the user to confirm leaving a challenge. Returns true only when they
 /// press "Berhenti".
 Future<bool> confirmLeaveChallenge(BuildContext context, String title) async {

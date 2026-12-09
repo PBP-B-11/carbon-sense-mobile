@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../shared/auth_session.dart';
+import '../../shared/cs_snack_bar.dart';
 import '../../shared/cs_theme.dart';
 import '../services/community_api.dart';
 import '../models/community_models.dart';
@@ -198,7 +199,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
     );
     _pendingLikes.remove(post.id);
     if (error == null || !mounted || token != AuthSession.token.value) return;
-    _notify(error.message);
+    _notify(error.message, isError: true);
     await _endExpiredSession(error);
   }
 
@@ -305,7 +306,7 @@ class _KomunitasPageState extends State<KomunitasPage> {
       if (!mounted) return;
       // 404 berarti sudah terhapus, misalnya lewat situs web.
       if (error.statusCode != 404) {
-        _notify(error.message);
+        _notify(error.message, isError: true);
         await _endExpiredSession(error);
         return;
       }
@@ -322,10 +323,13 @@ class _KomunitasPageState extends State<KomunitasPage> {
     _notify('Postingan dihapus.');
   }
 
-  void _notify(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: communitySnackText(message)));
+  void _notify(String message, {bool isError = false}) {
+    showCsSnackBar(
+      context,
+      title: message,
+      isError: isError,
+      bottomOffset: _writeButtonBottom + _writeButtonHeight,
+    );
   }
 
   /// Token kedaluwarsa dihapus; listener lalu memuat ulang feed sebagai tamu.
@@ -363,7 +367,11 @@ class _KomunitasPageState extends State<KomunitasPage> {
                 child: Stack(
                   children: [
                     _list(),
-                    Positioned(right: 20, bottom: 16, child: _writeButton()),
+                    Positioned(
+                      right: 20,
+                      bottom: _writeButtonBottom,
+                      child: _writeButton(),
+                    ),
                   ],
                 ),
               ),
@@ -373,6 +381,11 @@ class _KomunitasPageState extends State<KomunitasPage> {
       ),
     );
   }
+
+  /// Jarak tombol "Tulis" dari dasar dan tingginya. Snackbar diangkat setinggi
+  /// keduanya supaya tidak menutupi tombol.
+  static const _writeButtonBottom = 16.0;
+  static const _writeButtonHeight = 56.0;
 
   Widget _writeButton() => FloatingActionButton.extended(
     // Tab lain bisa punya FAB sendiri di IndexedStack yang sama.
