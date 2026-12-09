@@ -28,7 +28,7 @@ class TrackerEmptyState extends StatelessWidget {
           const CircleAvatar(
             radius: 26,
             backgroundColor: trackerMint,
-            foregroundColor: trackerGreen,
+            foregroundColor: trackerBrand,
             child: Icon(Icons.spa_outlined),
           ),
           const SizedBox(height: 16),

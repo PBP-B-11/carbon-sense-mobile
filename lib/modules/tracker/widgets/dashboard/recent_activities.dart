@@ -38,7 +38,7 @@ class TrackerRecentActivities extends StatelessWidget {
               TextButton(
                 onPressed: onSeeAll,
                 style: TextButton.styleFrom(
-                  foregroundColor: trackerGreen,
+                  foregroundColor: trackerBrand,
                   textStyle: const TextStyle(
                     fontFamily: 'Figtree',
                     fontSize: 13,

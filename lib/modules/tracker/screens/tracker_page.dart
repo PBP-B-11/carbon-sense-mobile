@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/api_client.dart';
 import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
 import '../models/activity.dart';
 import '../models/activity_type.dart';
 import '../models/dashboard.dart';
@@ -208,7 +209,17 @@ class _TrackerPageState extends State<TrackerPage> {
   // ---- Tampilan ------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Stack(
+    children: [
+      // Lingkaran hiasan di belakang konten, sama dengan modul lain.
+      const CsDecorCircle.left(color: csMoss),
+      _content(),
+    ],
+  );
+
+  /// Isi halaman selebar maksimal [trackerMaxWidth], dengan tombol
+  /// "Tambah aktivitas" melayang di kanan bawah.
+  Widget _content() {
     final showAddButton = _signedIn && _dashboard != null && _activityCount > 0;
 
     return SafeArea(
@@ -260,11 +271,11 @@ class _TrackerPageState extends State<TrackerPage> {
   Widget _header() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Modul 1, Carbon Tracker', style: trackerEyebrow()),
+      Text('Modul 1, Carbon Tracker', style: csEyebrow()),
       const SizedBox(height: 4),
       Semantics(
         header: true,
-        child: Text('Dashboard emisi', style: trackerHeading(34)),
+        child: Text('Dashboard emisi', style: csDisplay()),
       ),
     ],
   );

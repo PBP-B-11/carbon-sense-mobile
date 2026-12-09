@@ -213,4 +213,13 @@ class CheckInResult {
   final int pointsEarned;
   final int totalPoints;
   final int streak;
+
+  /// Message to show the user, including any newly earned badges.
+  String get fullMessage {
+    final extras = <String>[
+      if (badgeEarned != null) 'Lencana baru: $badgeEarned',
+      if (streakBadges.isNotEmpty) 'Lencana streak: ${streakBadges.join(', ')}',
+    ];
+    return extras.isEmpty ? message : '$message\n${extras.join(' • ')}';
+  }
 }

@@ -28,8 +28,11 @@ class TrackerErrorCard extends StatelessWidget {
         TextButton(
           onPressed: onRetry,
           style: TextButton.styleFrom(
-            foregroundColor: trackerGreen,
-            textStyle: const TextStyle(fontFamily: 'Figtree'),
+            foregroundColor: trackerBrand,
+            textStyle: const TextStyle(
+              fontFamily: 'Figtree',
+              fontWeight: FontWeight.w700,
+            ),
           ),
           child: const Text('Coba lagi'),
         ),

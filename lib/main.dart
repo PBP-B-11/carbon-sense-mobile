@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import 'modules/beranda/beranda_page.dart';
-import 'modules/challenges/challenges_page.dart';
-import 'modules/komunitas/komunitas_page.dart';
+import 'modules/challenges/screens/challenges_page.dart';
+import 'modules/komunitas/screens/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
 import 'modules/profil/profile_dashboard.dart';
 import 'modules/shared/auth_session.dart';
+import 'modules/shared/cs_theme.dart';
 import 'modules/tracker/screens/tracker_page.dart';
 
 Future<void> main() async {
@@ -22,28 +22,33 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cream = Color(0xFFF1E9D8);
-    const surface = Color(0xFFFFFAF0);
-    const forest = Color(0xFF14301F);
-
     return MaterialApp(
       title: 'Carbon Sense',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2C7A4B),
-          surface: surface,
-          onSurface: forest,
+        // Font bawaan semua modul, termasuk tombol dan snackbar.
+        fontFamily: 'Figtree',
+        // Label tombol tebal.
+        textTheme: const TextTheme(
+          labelLarge: TextStyle(fontWeight: FontWeight.w700),
         ),
-        scaffoldBackgroundColor: cream,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: csPrimary,
+          // Tanpa ini FilledButton memakai hijau turunan, bukan hijau Figma.
+          primary: csPrimary,
+          onPrimary: csOnPrimary,
+          surface: csSurface,
+          onSurface: csInk,
+        ),
+        scaffoldBackgroundColor: csCanvas,
         appBarTheme: const AppBarTheme(
-          backgroundColor: cream,
-          foregroundColor: forest,
+          backgroundColor: csCanvas,
+          foregroundColor: csInk,
           surfaceTintColor: Colors.transparent,
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface,
-          indicatorColor: Color(0xFFD3E86A),
+          backgroundColor: csSurface,
+          indicatorColor: csLichen,
           labelTextStyle: WidgetStatePropertyAll(
             TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
           ),
@@ -65,23 +70,28 @@ class _NavigationShell extends StatefulWidget {
 
 class _NavigationShellState extends State<_NavigationShell> {
   late final List<Widget> _pages = [
-    BerandaPage(client: widget.client),
     TrackerPage(
       client: widget.client,
       onSignIn: () => setState(
         () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
       ),
     ),
-    ProfilPage(
+    ProfilPage(client: widget.client),
+    ChallengesPage(
       client: widget.client,
-      onHome: () => setState(() => _selectedIndex = 0),
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
     ),
-    ChallengesPage(client: widget.client),
-    const KomunitasPage(),
+    KomunitasPage(
+      client: widget.client,
+      onSignIn: () => setState(
+        () => _selectedIndex = _pages.indexWhere((page) => page is ProfilPage),
+      ),
+    ),
   ];
 
   static const _destinations = [
-    (Icons.home_outlined, 'Beranda'),
     (Icons.bar_chart, 'Tracker'),
     (Icons.person_outline, 'Profil'),
     (Icons.emoji_events_outlined, 'Challenges'),
@@ -92,9 +102,14 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Profil dan Tracker memakai header dan navigasi pil dari design system.
+    // Profil, Tracker, Challenges, dan Community memakai header sendiri dan
+    // navigasi pil dari design system.
     final page = _pages[_selectedIndex];
-    final usesPillNavigation = page is ProfilPage || page is TrackerPage;
+    final usesPillNavigation =
+        page is ProfilPage ||
+        page is TrackerPage ||
+        page is ChallengesPage ||
+        page is KomunitasPage;
 
     return Scaffold(
       appBar: usesPillNavigation
@@ -143,7 +158,7 @@ class _NavigationShellState extends State<_NavigationShell> {
             padding: const EdgeInsets.all(6),
             child: Row(
               children: [
-                for (final index in const [1, 3, 4, 2])
+                for (final index in const [0, 2, 3, 1])
                   Expanded(
                     child: Semantics(
                       selected: index == _selectedIndex,
@@ -164,7 +179,7 @@ class _NavigationShellState extends State<_NavigationShell> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  index == 4
+                                  index == 3
                                       ? Icons.chat_bubble_outline
                                       : _destinations[index].$1,
                                   size: 19,
@@ -174,7 +189,7 @@ class _NavigationShellState extends State<_NavigationShell> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  index == 4
+                                  index == 3
                                       ? 'Community'
                                       : _destinations[index].$2,
                                   textAlign: TextAlign.center,

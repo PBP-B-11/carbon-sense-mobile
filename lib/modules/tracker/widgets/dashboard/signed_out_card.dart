@@ -25,7 +25,7 @@ class TrackerSignedOutCard extends StatelessWidget {
         const CircleAvatar(
           radius: 26,
           backgroundColor: trackerMint,
-          foregroundColor: trackerGreen,
+          foregroundColor: trackerBrand,
           child: Icon(Icons.eco_outlined),
         ),
         const SizedBox(height: 14),

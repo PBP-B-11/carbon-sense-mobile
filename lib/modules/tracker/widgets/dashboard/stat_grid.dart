@@ -24,9 +24,9 @@ class TrackerStatGrid extends StatelessWidget {
     // Kartu "Hari ini" membandingkan emisi hari ini dengan rata-rata harian.
     final (todayNote, todayColor) = switch (today) {
       0 => ('Belum ada aktivitas hari ini', trackerMuted),
-      _ when today < average => ('Di bawah rata-rata harian', trackerGreen),
+      _ when today < average => ('Di bawah rata-rata harian', trackerBrand),
       _ when today > average => ('Di atas rata-rata harian', trackerDanger),
-      _ => ('Sama dengan rata-rata harian', trackerGreen),
+      _ => ('Sama dengan rata-rata harian', trackerBrand),
     };
 
     return Column(
@@ -97,7 +97,7 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.note,
     required this.radius,
-    this.noteColor = trackerGreen,
+    this.noteColor = trackerBrand,
     this.border = trackerLine,
     this.borderWidth = 1,
   });

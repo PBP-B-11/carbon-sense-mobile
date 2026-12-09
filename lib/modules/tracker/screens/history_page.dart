@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api_client.dart';
 import '../../shared/auth_session.dart';
+import '../../shared/cs_theme.dart';
 import '../models/activity.dart';
 import '../models/activity_type.dart';
 import '../services/tracker_api.dart';
@@ -293,15 +294,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
 
   Widget _header() => Row(
     children: [
-      IconButton.outlined(
-        onPressed: _close,
-        tooltip: 'Kembali',
-        style: IconButton.styleFrom(
-          foregroundColor: trackerInk,
-          side: const BorderSide(color: trackerInk, width: 1.5),
-        ),
-        icon: const Icon(Icons.chevron_left),
-      ),
+      CsBackButton(onTap: _close),
       const SizedBox(width: 10),
       Expanded(
         child: Semantics(
@@ -363,7 +356,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
               side: const BorderSide(color: trackerInk, width: 1.5),
               textStyle: const TextStyle(
                 fontFamily: 'Figtree',
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             child: const Text('Muat lebih banyak'),
