@@ -188,49 +188,54 @@ class _TrackerPageState extends State<TrackerPage> {
   Widget build(BuildContext context) {
     final signedIn = _signedIn;
 
-    return SafeArea(
-      bottom: false,
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(
-          fontFamily: 'Figtree',
-          fontSize: 15,
-          color: trackerInk,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: trackerWidth),
-            child: Stack(
-              children: [
-                RefreshIndicator(
-                  color: trackerGreen,
-                  onRefresh: signedIn ? _load : () async {},
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    // Ruang bawah agar tombol tambah tidak menutupi konten.
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                    children: [
-                      _header(),
-                      const SizedBox(height: 20),
-                      ..._body(signedIn),
-                    ],
-                  ),
-                ),
-                if (signedIn && _dashboard != null && _activityCount > 0)
-                  Positioned(
-                    right: 16,
-                    bottom: 16,
-                    child: TrackerPrimaryButton(
-                      label: 'Tambah aktivitas',
-                      icon: Icons.add,
-                      onPressed: _openSheet,
+    return Stack(
+      children: [
+        const CsDecorCircle.left(color: csMoss),
+        SafeArea(
+          bottom: false,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              fontFamily: 'Figtree',
+              fontSize: 15,
+              color: trackerInk,
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: trackerWidth),
+                child: Stack(
+                  children: [
+                    RefreshIndicator(
+                      color: trackerGreen,
+                      onRefresh: signedIn ? _load : () async {},
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        // Ruang bawah agar tombol tambah tidak menutupi konten.
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                        children: [
+                          _header(),
+                          const SizedBox(height: 20),
+                          ..._body(signedIn),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                    if (signedIn && _dashboard != null && _activityCount > 0)
+                      Positioned(
+                        right: 16,
+                        bottom: 16,
+                        child: TrackerPrimaryButton(
+                          label: 'Tambah aktivitas',
+                          icon: Icons.add,
+                          onPressed: _openSheet,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -241,7 +246,7 @@ class _TrackerPageState extends State<TrackerPage> {
       const SizedBox(height: 4),
       Semantics(
         header: true,
-        child: Text('Dashboard emisi', style: csHeading(34)),
+        child: Text('Dashboard emisi', style: csDisplay()),
       ),
     ],
   );
@@ -347,7 +352,7 @@ class _SignedOutCard extends StatelessWidget {
         const CircleAvatar(
           radius: 26,
           backgroundColor: Color(0xFFE1EEDC),
-          foregroundColor: trackerGreen,
+          foregroundColor: csBrand,
           child: Icon(Icons.eco_outlined),
         ),
         const SizedBox(height: 14),
@@ -392,7 +397,7 @@ class _ErrorCard extends StatelessWidget {
         TextButton(
           onPressed: onRetry,
           style: TextButton.styleFrom(
-            foregroundColor: trackerGreen,
+            foregroundColor: csBrand,
             textStyle: const TextStyle(
               fontFamily: 'Figtree',
               fontWeight: FontWeight.w700,

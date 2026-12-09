@@ -25,7 +25,7 @@ class ChallengesHeader extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text('Tantangan hijau', style: csHeading(34)),
+                  child: Text('Tantangan hijau', style: csDisplay()),
                 ),
               ),
             ],

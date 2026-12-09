@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../shared/cs_theme.dart';
 import 'profile_dashboard.dart';
 
-const authCream = Color(0xFFF1E8D6);
-const authGreen = Color(0xFF287547);
-const authLime = Color(0xFFCEE769);
-const authPaper = Color(0xFFFBF7ED);
+const authCream = csCanvas;
+const authGreen = csPrimary;
+const authLime = csLichen;
+const authPaper = csSurface;
 
 const authText = TextStyle(fontFamily: 'Figtree', color: profileInk);
 
@@ -84,10 +85,7 @@ class AuthBrand extends StatelessWidget {
               children: const [
                 TextSpan(
                   text: 'Sense',
-                  style: TextStyle(
-                    color: authGreen,
-                    fontStyle: FontStyle.italic,
-                  ),
+                  style: TextStyle(color: csBrand, fontStyle: FontStyle.italic),
                 ),
               ],
             ),

@@ -7,7 +7,16 @@ const csInk = Color(0xFF14301F);
 const csLeaf = Color(0xFF183D28);
 const csLichen = Color(0xFFD3E86A);
 const csAmber = Color(0xFFF0AE33);
+
+/// Hijau untuk teks (color/text/brand).
 const csBrand = Color(0xFF1F6B3F);
+
+/// Hijau untuk latar tombol utama (color/bg/primary).
+const csPrimary = Color(0xFF2C7A4B);
+const csOnPrimary = Color(0xFFFFFFFF);
+const csSky = Color(0xFF1C7590);
+const csInfoSoft = Color(0xFFD6EAEF);
+const csMoss = Color(0xFFD6E6CC);
 const csOnDark = Color(0xFFF6F0E0);
 const csMuted = Color(0xFF55604F);
 const csBorderSubtle = Color(0xFFDCCFB4);
@@ -40,8 +49,42 @@ TextStyle csHeading(double size, {Color color = csInk}) => TextStyle(
 );
 
 /// Label miring di atas judul halaman, misalnya "Modul 4, Green Community".
-TextStyle csEyebrow() =>
-    csHeading(15, color: csBrand).copyWith(fontStyle: FontStyle.italic);
+TextStyle csEyebrow() => csHeading(15, color: csBrand).copyWith(
+  fontStyle: FontStyle.italic,
+  fontWeight: FontWeight.w400,
+  fontVariations: const [FontVariation('wght', 400)],
+);
+
+/// Judul halaman utama (Display/Large).
+TextStyle csDisplay() =>
+    csHeading(36).copyWith(height: 40 / 36, letterSpacing: -0.5);
+
+/// Lingkaran hiasan di pojok atas halaman utama tiap tab, sesuai Figma.
+/// Harus menjadi anak langsung [Stack] selebar layar.
+class CsDecorCircle extends StatelessWidget {
+  const CsDecorCircle({super.key, required this.color}) : onLeft = false;
+
+  /// Hanya dipakai Tracker: di pojok kiri dan sedikit lebih kecil.
+  const CsDecorCircle.left({super.key, required this.color}) : onLeft = true;
+
+  final Color color;
+  final bool onLeft;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: onLeft ? -150 : -170,
+    left: onLeft ? -150 : null,
+    right: onLeft ? null : -160,
+    child: IgnorePointer(
+      child: SizedBox.square(
+        dimension: onLeft ? 360 : 380,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Membatasi lebar isi halaman agar tetap rapi di layar lebar.
 class CsPageWidth extends StatelessWidget {
@@ -198,8 +241,6 @@ class CsPrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double height;
 
-  static const _green = Color(0xFF2C7A4B);
-
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
@@ -208,7 +249,7 @@ class CsPrimaryButton extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: enabled ? _green : csSunken,
+          color: enabled ? csPrimary : csSunken,
           borderRadius: BorderRadius.circular(999),
           boxShadow: enabled
               ? const [BoxShadow(color: csInk, offset: Offset(0, 4))]

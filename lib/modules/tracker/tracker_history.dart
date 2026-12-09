@@ -309,7 +309,7 @@ class _TrackerHistoryPageState extends State<TrackerHistoryPage> {
               TextButton(
                 onPressed: _loadMore,
                 style: TextButton.styleFrom(
-                  foregroundColor: trackerGreen,
+                  foregroundColor: csBrand,
                   textStyle: const TextStyle(
                     fontFamily: 'Figtree',
                     fontWeight: FontWeight.w700,

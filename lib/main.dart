@@ -6,6 +6,7 @@ import 'modules/komunitas/komunitas_page.dart';
 import 'modules/profil/profil_page.dart';
 import 'modules/profil/profile_dashboard.dart';
 import 'modules/shared/auth_session.dart';
+import 'modules/shared/cs_theme.dart';
 import 'modules/tracker/tracker_page.dart';
 
 Future<void> main() async {
@@ -21,10 +22,6 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cream = Color(0xFFF1E9D8);
-    const surface = Color(0xFFFFFAF0);
-    const forest = Color(0xFF14301F);
-
     return MaterialApp(
       title: 'Carbon Sense',
       debugShowCheckedModeBanner: false,
@@ -36,19 +33,22 @@ class MyApp extends StatelessWidget {
           labelLarge: TextStyle(fontWeight: FontWeight.w700),
         ),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2C7A4B),
-          surface: surface,
-          onSurface: forest,
+          seedColor: csPrimary,
+          // Tanpa ini FilledButton memakai hijau turunan, bukan hijau Figma.
+          primary: csPrimary,
+          onPrimary: csOnPrimary,
+          surface: csSurface,
+          onSurface: csInk,
         ),
-        scaffoldBackgroundColor: cream,
+        scaffoldBackgroundColor: csCanvas,
         appBarTheme: const AppBarTheme(
-          backgroundColor: cream,
-          foregroundColor: forest,
+          backgroundColor: csCanvas,
+          foregroundColor: csInk,
           surfaceTintColor: Colors.transparent,
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface,
-          indicatorColor: Color(0xFFD3E86A),
+          backgroundColor: csSurface,
+          indicatorColor: csLichen,
           labelTextStyle: WidgetStatePropertyAll(
             TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
           ),

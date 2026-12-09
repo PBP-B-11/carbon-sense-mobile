@@ -442,8 +442,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       onPressed: canSend ? _send : null,
                       style: IconButton.styleFrom(
                         fixedSize: const Size(48, 48),
-                        backgroundColor: csBrand,
-                        foregroundColor: csSurface,
+                        backgroundColor: csPrimary,
+                        foregroundColor: csOnPrimary,
                       ),
                       icon: Icon(
                         _editing == null ? Icons.send_outlined : Icons.check,

@@ -313,7 +313,7 @@ class _WelcomeSlide extends StatelessWidget {
                             fontFamily: 'Fraunces',
                             fontStyle: FontStyle.italic,
                             fontSize: 15,
-                            color: authGreen,
+                            color: csBrand,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -327,7 +327,7 @@ class _WelcomeSlide extends StatelessWidget {
                           style: authText.copyWith(
                             fontSize: 11,
                             height: 1.25,
-                            color: authGreen,
+                            color: csBrand,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

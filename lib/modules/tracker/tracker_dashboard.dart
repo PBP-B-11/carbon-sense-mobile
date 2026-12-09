@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../shared/cs_theme.dart';
 import 'tracker_models.dart';
 import 'tracker_style.dart';
 import 'tracker_widgets.dart';
@@ -19,9 +20,9 @@ class TrackerStatGrid extends StatelessWidget {
     final average = dashboard.averageDailyEmissions;
     final (todayNote, todayColor) = switch (today) {
       0 => ('Belum ada aktivitas hari ini', trackerMuted),
-      _ when today < average => ('Di bawah rata-rata harian', trackerGreen),
+      _ when today < average => ('Di bawah rata-rata harian', csBrand),
       _ when today > average => ('Di atas rata-rata harian', _danger),
-      _ => ('Sama dengan rata-rata harian', trackerGreen),
+      _ => ('Sama dengan rata-rata harian', csBrand),
     };
 
     return Column(
@@ -91,7 +92,7 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.note,
     required this.radius,
-    this.noteColor = trackerGreen,
+    this.noteColor = csBrand,
     this.border = trackerLine,
     this.borderWidth = 1,
   });
@@ -420,7 +421,7 @@ class TrackerRecentActivities extends StatelessWidget {
             TextButton(
               onPressed: onSeeAll,
               style: TextButton.styleFrom(
-                foregroundColor: trackerGreen,
+                foregroundColor: csBrand,
                 textStyle: const TextStyle(
                   fontFamily: 'Figtree',
                   fontSize: 13,
@@ -482,7 +483,7 @@ class TrackerEmptyState extends StatelessWidget {
           const CircleAvatar(
             radius: 26,
             backgroundColor: Color(0xFFE1EEDC),
-            foregroundColor: trackerGreen,
+            foregroundColor: csBrand,
             child: Icon(Icons.spa_outlined),
           ),
           const SizedBox(height: 16),

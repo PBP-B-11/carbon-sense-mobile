@@ -240,7 +240,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
                       child: TextButton(
                         onPressed: _submitting ? null : _showPasswordHelp,
                         style: TextButton.styleFrom(
-                          foregroundColor: authGreen,
+                          foregroundColor: csBrand,
                           padding: EdgeInsets.zero,
                           textStyle: authText.copyWith(
                             fontSize: 13,
@@ -364,7 +364,7 @@ class _ProfileAuthPageState extends State<ProfileAuthPage> {
               TextSpan(
                 text: _registering ? 'Masuk' : 'Daftar sekarang',
                 style: TextStyle(
-                  color: _submitting ? null : authGreen,
+                  color: _submitting ? null : csBrand,
                   fontWeight: FontWeight.w700,
                 ),
               ),

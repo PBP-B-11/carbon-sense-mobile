@@ -220,7 +220,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        _backgroundCircle(),
+        const CsDecorCircle(color: csWarningSoft),
         SafeArea(
           bottom: false,
           child: CsPageWidth(
@@ -265,24 +265,6 @@ class _ChallengesPageState extends State<ChallengesPage> {
           ),
         ),
       ],
-    );
-  }
-
-  /// Soft yellow circle in the top-right corner (part of the Figma design).
-  Widget _backgroundCircle() {
-    return Positioned(
-      top: -130,
-      right: -110,
-      child: IgnorePointer(
-        child: Container(
-          width: 320,
-          height: 320,
-          decoration: const BoxDecoration(
-            color: csWarningSoft,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
     );
   }
 

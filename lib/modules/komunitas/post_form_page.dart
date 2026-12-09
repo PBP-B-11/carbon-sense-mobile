@@ -353,8 +353,8 @@ class _PostFormPageState extends State<PostFormPage> {
         FilledButton.icon(
           onPressed: _canSend && !_sending ? _send : null,
           style: FilledButton.styleFrom(
-            backgroundColor: csBrand,
-            foregroundColor: csSurface,
+            backgroundColor: csPrimary,
+            foregroundColor: csOnPrimary,
             minimumSize: const Size.fromHeight(52),
           ),
           icon: Icon(_editing ? Icons.check : Icons.send_outlined, size: 18),

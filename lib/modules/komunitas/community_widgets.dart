@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../shared/cs_theme.dart';
 import 'community_models.dart';
 
-const newsSoft = Color(0xFFD6EAEF);
-const newsStrong = Color(0xFF0D5267);
+const newsSoft = csInfoSoft;
+const newsStrong = csSky;
 
 /// Teks isi dengan Figtree. `fontVariations` diperlukan karena fontnya variabel.
 TextStyle communityText(
@@ -115,7 +115,7 @@ class CommunityHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Semantics(
           header: true,
-          child: Text('Ruang cerita hijau', style: csHeading(34)),
+          child: Text('Ruang cerita hijau', style: csDisplay()),
         ),
       ],
     );
