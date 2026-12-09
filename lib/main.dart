@@ -91,11 +91,14 @@ class _NavigationShellState extends State<_NavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Profil, Tracker, dan Challenges memakai header sendiri dan navigasi pil
-    // dari design system.
+    // Profil, Tracker, Challenges, dan Community memakai header sendiri dan
+    // navigasi pil dari design system.
     final page = _pages[_selectedIndex];
     final usesPillNavigation =
-        page is ProfilPage || page is TrackerPage || page is ChallengesPage;
+        page is ProfilPage ||
+        page is TrackerPage ||
+        page is ChallengesPage ||
+        page is KomunitasPage;
 
     return Scaffold(
       appBar: usesPillNavigation
